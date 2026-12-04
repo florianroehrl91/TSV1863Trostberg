@@ -37,46 +37,79 @@ async function loadPhoto(src){const next=new Image();await new Promise((resolve,
 for(const id of ['file','camera'])$(id).onchange=async e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);try{if(f.size>30*1024*1024)throw Error('Bitte ein Foto unter 30 MB wählen.');await loadPhoto(u);}catch(err){status('Foto nicht geladen: '+err.message);}finally{URL.revokeObjectURL(u);e.target.value='';}};
 cv.onclick=e=>{if(!img)return;const r=cv.getBoundingClientRect(),p={x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height};if(mode==='center'){checkpoint();center=p;radius=null;invalidate();setMode('edge');return;}if(mode==='edge'){if(!center){status('Zuerst Mitte setzen.');return;}const rad=Math.hypot(p.x-center.x,p.y-center.y);if(rad<20){status('Referenzring zu nah an der Mitte.');return;}checkpoint();radius=rad;invalidate();setMode('add');return;}if(mode==='add'){if(hits.length>=500){status('Maximal 500 Markierungen pro Bild.');return;}checkpoint();hits.push(p);invalidate();return;}if(mode==='move'&&selected>=0){checkpoint();hits[selected]=p;invalidate();status('Treffer verschoben. Nächste Markierung wählen.');return;}let near=-1,d=Infinity;hits.forEach((h,i)=>{const dd=Math.hypot(h.x-p.x,h.y-p.y);if(dd<d){d=dd;near=i;}});if(near<0||d>30*cv.width/r.width){status('Bitte näher an eine Markierung tippen.');return;}if(mode==='remove'){checkpoint();hits.splice(near,1);invalidate();}else{selected=near;draw();status('Jetzt den korrekten Mittelpunkt für Treffer '+(near+1)+' antippen.');}};
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('zoom').oninput=applyZoom;$('overlay').onchange=draw;$('undo').onclick=()=>{const s=undoStack.pop();if(!s)return;center=s.center;radius=s.radius;hits=s.hits;invalidate();};$('clear').onclick=()=>{if(!hits.length||confirm('Alle Markierungen löschen?')){checkpoint();hits=[];invalidate();}};
+// Hole detection inside the black aiming mark.
+// 1) Brightness threshold adapts to the photo (black level vs. paper level), so grey backing is found.
+// 2) Hole size is learned from clean single holes in the photo; the calibre is only used for scoring,
+//    because paper often closes up and holes look smaller than the bullet.
+// 3) Overlapping holes are split using the learned hole size.
+function boxBlur(src,W,H,rad){
+ const S=new Float64Array((W+1)*(H+1)),out=new Float32Array(W*H);
+ for(let y=0;y<H;y++){let row=0;for(let x=0;x<W;x++){row+=src[y*W+x];S[(y+1)*(W+1)+x+1]=S[y*(W+1)+x+1]+row;}}
+ for(let y=0;y<H;y++){const y0=Math.max(0,y-rad),y1=Math.min(H,y+rad+1);for(let x=0;x<W;x++){const x0=Math.max(0,x-rad),x1=Math.min(W,x+rad+1);out[y*W+x]=(S[y1*(W+1)+x1]-S[y0*(W+1)+x1]-S[y1*(W+1)+x0]+S[y0*(W+1)+x0])/((y1-y0)*(x1-x0));}}
+ return out;
+}
+function percentileOf(hist,total,q){let n=0;for(let v=0;v<hist.length;v++){n+=hist[v];if(n>=total*q)return v;}return hist.length-1;}
 function detectHoles(pix,W,H,c,r,diameter=5.6,reference=100){
- const mask=new Uint8Array(W*H),dist=new Float32Array(W*H),seen=new Uint8Array(W*H);
- const holeR=r*diameter/(2*reference);
+ const N=W*H,lum=new Float32Array(N),inner=r*.965,nominalR=r*diameter/(2*reference),line=Math.max(1.5,r*.004);
+ for(let k=0;k<N;k++)lum[k]=.299*pix[k*4]+.587*pix[k*4+1]+.114*pix[k*4+2];
+ const blur=boxBlur(lum,W,H,2),dc=new Float32Array(N);
+ const blackHist=new Uint32Array(256),paperHist=new Uint32Array(256);let nb=0,np=0;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=y*W+x,d=Math.hypot(x-c.x,y-c.y);dc[k]=d;const v=Math.min(255,Math.round(blur[k]));if(d<inner*.95){blackHist[v]++;nb++;}else if(d>r*1.03&&d<r*1.12){paperHist[v]++;np++;}}
+ const black=percentileOf(blackHist,nb,.5),paper=np>200?percentileOf(paperHist,np,.5):Math.min(255,black+150);
+ const threshold=Math.min(165,Math.max(black+40,black+.3*(paper-black)));
+ const mask=new Uint8Array(N),dist=new Float32Array(N),seen=new Uint8Array(N);
  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
-  const k=y*W+x,i=k*4,R=pix[i],G=pix[i+1],B=pix[i+2];
+  const k=y*W+x,i=k*4;
   // Cream printing is usually warmer than the exposed backing of a hole.
-  if(Math.hypot(x-c.x,y-c.y)<r*.965 && .299*R+.587*G+.114*B>=165 && R-B<48){mask[k]=1;dist[k]=1e6;}
+  if(dc[k]<inner&&blur[k]>=threshold&&pix[i]-pix[i+2]<48){mask[k]=1;dist[k]=1e6;}
  }
- for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
-  const k=y*W+x;if(mask[k])dist[k]=Math.min(dist[k],dist[k-1]+1,dist[k-W]+1,dist[k-W-1]+1.414,dist[k-W+1]+1.414);
- }
- for(let y=H-2;y>0;y--)for(let x=W-2;x>0;x--){
-  const k=y*W+x;if(mask[k])dist[k]=Math.min(dist[k],dist[k+1]+1,dist[k+W]+1,dist[k+W-1]+1.414,dist[k+W+1]+1.414);
- }
- const found=[],queue=new Int32Array(W*H);let groups=0;
- for(let k=0;k<mask.length;k++){
-  if(!mask[k]||seen[k])continue;
-  let head=0,tail=1,maxD=0,touchesBoundary=false;queue[0]=k;seen[k]=1;
-  while(head<tail){const v=queue[head++];maxD=Math.max(maxD,dist[v]);if(Math.hypot(v%W-c.x,Math.floor(v/W)-c.y)>r*.965-2)touchesBoundary=true;for(const u of [v-1,v+1,v-W,v+W])if(u>=0&&u<mask.length&&mask[u]&&!seen[u]&&Math.abs(u%W-v%W)+Math.abs(Math.floor(u/W)-Math.floor(v/W))===1){seen[u]=1;queue[tail++]=u;}}
-  if(touchesBoundary)continue;
-  if(tail<Math.PI*holeR*holeR*.22||tail>Math.PI*holeR*holeR*14||maxD<holeR*.36)continue;
-  // Reject enclosed dark counters inside printed 8/9/0, without excluding positions.
-  let minX=W,minY=H,maxX=0,maxY=0;
-  for(let j=0;j<tail;j++){const v=queue[j];minX=Math.min(minX,v%W);maxX=Math.max(maxX,v%W);minY=Math.min(minY,Math.floor(v/W));maxY=Math.max(maxY,Math.floor(v/W));}
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const k=y*W+x;if(mask[k])dist[k]=Math.min(dist[k],dist[k-1]+1,dist[k-W]+1,dist[k-W-1]+1.414,dist[k-W+1]+1.414);}
+ for(let y=H-2;y>0;y--)for(let x=W-2;x>0;x--){const k=y*W+x;if(mask[k])dist[k]=Math.min(dist[k],dist[k+1]+1,dist[k+W]+1,dist[k+W-1]+1.414,dist[k+W+1]+1.414);}
+ // Components of the eroded mask: thin printed ring lines no longer connect holes to each other.
+ const core=k=>mask[k]&&dist[k]>line,queue=new Int32Array(N),comps=[];
+ for(let k=0;k<N;k++){
+  if(seen[k]||!core(k))continue;
+  let head=0,tail=1,maxD=0,touchesBoundary=false,minX=W,minY=H,maxX=0,maxY=0,sx=0,sy=0;queue[0]=k;seen[k]=1;
+  while(head<tail){const v=queue[head++],x=v%W,y=(v-x)/W;maxD=Math.max(maxD,dist[v]);sx+=x;sy+=y;if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;if(dc[v]>inner-2-line)touchesBoundary=true;
+   for(const u of [v-1,v+1,v-W,v+W])if(u>=0&&u<N&&!seen[u]&&core(u)&&Math.abs(u%W-x)+Math.abs(Math.floor(u/W)-y)===1){seen[u]=1;queue[tail++]=u;}}
+  if(touchesBoundary||tail<4)continue;
+  const px=queue.slice(0,tail),mx=sx/tail,my=sy/tail;
+  // Enclosed dark counters identify printed 8/9/0 and similar shapes.
   const bw=maxX-minX+3,bh=maxY-minY+3,local=new Uint8Array(bw*bh),flood=[0];
-  for(let j=0;j<tail;j++){const v=queue[j];local[(Math.floor(v/W)-minY+1)*bw+v%W-minX+1]=1;}
+  for(const v of px)local[(Math.floor(v/W)-minY+1)*bw+v%W-minX+1]=1;
   local[0]=2;for(let j=0;j<flood.length;j++){const v=flood[j];for(const u of [v-1,v+1,v-bw,v+bw])if(u>=0&&u<local.length&&local[u]===0&&Math.abs(u%bw-v%bw)+Math.abs(Math.floor(u/bw)-Math.floor(v/bw))===1){local[u]=2;flood.push(u);}}
   let enclosed=0;for(const v of local)if(v===0)enclosed++;
-  if(enclosed>Math.max(3,holeR*holeR*.12))continue;
-  if(maxD>holeR*2.2)continue;
-  const peaks=[];
-  for(let j=0;j<tail;j++){const v=queue[j];if(dist[v]<Math.max(holeR*.36,maxD*.65))continue;let peak=true;for(const u of [v-1,v+1,v-W,v+W,v-W-1,v-W+1,v+W-1,v+W+1])if(dist[u]>dist[v]){peak=false;break}if(peak)peaks.push(v);}
-  peaks.sort((a,b)=>dist[b]-dist[a]);const chosen=[];
-  for(const v of peaks){const x=v%W,y=Math.floor(v/W);if(chosen.every(p=>Math.hypot(p.x-x,p.y-y)>holeR*1.45))chosen.push({x,y});}
-  if(!chosen.length)continue;
-  if(chosen.length===1&&(Math.max(bw-2,bh-2)/Math.min(bw-2,bh-2)>1.65||tail/((bw-2)*(bh-2))<.5))continue;
-  if(chosen.length>1)groups++;
-  for(const p of chosen){let sx=0,sy=0,n=0;for(let j=0;j<tail;j++){const v=queue[j],x=v%W,y=Math.floor(v/W);if(Math.hypot(x-p.x,y-p.y)<holeR*.8){sx+=x;sy+=y;n++}}found.push({x:n?sx/n:p.x,y:n?sy/n:p.y});}
+  // Principal axis: length/width of the blob and how well it fills its oriented box.
+  let cxx=0,cyy=0,cxy=0;for(const v of px){const dx=v%W-mx,dy=Math.floor(v/W)-my;cxx+=dx*dx;cyy+=dy*dy;cxy+=dx*dy;}
+  const a=Math.atan2(2*cxy,cxx-cyy)/2,ux=Math.cos(a),uy=Math.sin(a);let minU=1e9,maxU=-1e9,minV=1e9,maxV=-1e9;
+  for(const v of px){const dx=v%W-mx,dy=Math.floor(v/W)-my,pu=dx*ux+dy*uy,pv=-dx*uy+dy*ux;if(pu<minU)minU=pu;if(pu>maxU)maxU=pu;if(pv<minV)minV=pv;if(pv>maxV)maxV=pv;}
+  const len=maxU-minU+1,wid=maxV-minV+1;
+  comps.push({px,tail,maxD,enclosed,mx,my,ux,uy,minU,maxU,len,wid,fill:tail/(len*wid)});
  }
- return {hits:found.sort((a,b)=>a.y-b.y||a.x-b.x),groups};
+ // Learn the visible hole radius from clean, round, isolated blobs (area-equivalent radius is robust to torn edges).
+ const singles=comps.filter(b=>b.enclosed<=3&&b.len/b.wid<=1.35&&b.fill>=.6&&b.maxD>=line+1&&b.maxD>=nominalR*.25&&b.maxD<=nominalR*1.6).map(b=>b.tail).sort((p,q)=>p-q);
+ const singleArea=singles.length?singles[Math.floor(singles.length/2)]:Math.PI*Math.max(1,nominalR-line)**2;
+ const holeR=Math.max(nominalR*.3,Math.min(nominalR*1.3,Math.sqrt(singleArea/Math.PI)+line)),coreR=Math.max(1,holeR-line);
+ const found=[];let groups=0;
+ for(const b of comps){
+  if(b.maxD<holeR*.45||b.maxD>holeR*1.6)continue;
+  if(b.enclosed>Math.max(3,holeR*holeR*.12))continue;
+  if(b.tail>Math.PI*coreR*coreR*8||b.fill<.5||b.wid>coreR*2.8)continue;
+  // Overlapping holes share area: single holes measure ~0.8-1.4 single areas, a double ~1.8-1.9, a triple ~2.9.
+  const ratio=b.tail/singleArea,n=ratio<1.6?1:Math.min(6,Math.round(ratio));
+  if(n===1){if(b.len/b.wid>2)continue;found.push({x:b.mx,y:b.my});continue;}
+  groups++;
+  const peaks=[];
+  for(const v of b.px){if(dist[v]<Math.max(holeR*.6,b.maxD*.7))continue;let peak=true;for(const u of [v-1,v+1,v-W,v+W,v-W-1,v-W+1,v+W-1,v+W+1])if(dist[u]>dist[v]){peak=false;break}if(peak)peaks.push(v);}
+  peaks.sort((p,q)=>dist[q]-dist[p]);const chosen=[];
+  for(const v of peaks){const x=v%W,y=Math.floor(v/W);if(chosen.every(p=>Math.hypot(p.x-x,p.y-y)>holeR*1.2))chosen.push({x,y});}
+  let centres;
+  if(chosen.length>=n)centres=chosen.slice(0,n);
+  else{const from=b.minU+coreR,to=b.maxU-coreR;centres=Array.from({length:n},(_,j)=>{const u=n>1?from+(to-from)*j/(n-1):(from+to)/2;return {x:b.mx+u*b.ux,y:b.my+u*b.uy};});}
+  // Refine each centre on nearby blob pixels.
+  for(const p of centres){let sx=0,sy=0,m=0;for(const v of b.px){const x=v%W,y=Math.floor(v/W);if(Math.hypot(x-p.x,y-p.y)<holeR*.7){sx+=x;sy+=y;m++;}}found.push(m?{x:sx/m,y:sy/m}:p);}
+ }
+ return {hits:found.sort((p,q)=>p.y-q.y||p.x-q.x),groups,holeR,threshold};
 }
 
 function findTarget(pix,W,H){
