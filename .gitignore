@@ -4,3 +4,7 @@ Trostberg_Schiessbuch_v0_8.txt
 Scheiben/
 .ruff_cache/
 __pycache__/
+ai/__pycache__/
+ai/runs/
+.venv/
+.pytest_cache/
