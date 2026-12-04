@@ -17,6 +17,16 @@ def test_manifest_and_offline_files() -> None:
     for icon in manifest["icons"]:
         assert (build_pwa.OUT / icon["src"]).is_file()
     sw = (build_pwa.OUT / "sw.js").read_text(encoding="utf-8")
-    assert "schiessbuch-" in sw and "__VERSION__" not in sw
+    assert "schiessbuch:" in sw and "__VERSION__" not in sw and "__SUBAPPS__" not in sw
+    assert "['beta/']" in sw, "live app must leave /beta/ to the beta app"
     for name in ("index.html", "manifest.webmanifest", "icons/apple-touch-icon.png"):
         assert f"./{name}" in sw
+
+
+def test_beta_build_is_a_separate_app(tmp_path) -> None:
+    build_pwa.build(tmp_path, beta=True)
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert "indexedDB.open('trostberg-schiessbuch-beta-v1'" in page  # never touches the real entries
+    assert "<title>BETA" in page
+    assert json.loads((tmp_path / "manifest.webmanifest").read_text(encoding="utf-8"))["short_name"] == "Schießbuch Beta"
+    assert "const SUBAPPS=[];" in (tmp_path / "sw.js").read_text(encoding="utf-8")
