@@ -1,0 +1,245 @@
+<!-- Source template. The build (uv run build_pwa.py) inlines css/app.css, the assets and js/*.js
+     into the standalone Trostberg_Schiessbuch_v0_8.html and the installable app in docs/. -->
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Trostberg · Schießbuch</title>
+    <style>
+      /* @inline css/app.css */
+    </style>
+  </head>
+  <body class="teiler">
+    <header>
+      <img id="logo" alt="Vereinslogo" />
+      <div>
+        <h1>Trostberg · Schießbuch</h1>
+        <p>Fotoauswertung · Offline-Prototyp 0.8</p>
+      </div>
+    </header>
+    <main>
+      <nav>
+        <button id="tabTeiler" class="active">Teilermessung</button><button id="tabPhoto">Ringauswertung</button
+        ><button id="tabHistory">Schießbuch</button>
+      </nav>
+      <div class="notice">Messwerte sind Schätzungen. Mitte, Maßstab und Treffer vor dem Speichern kontrollieren.</div>
+      <section id="measure">
+        <div class="card">
+          <h2>1 · Foto aufnehmen oder laden</h2>
+          <div class="fields ring-only">
+            <label
+              >Auswertung<select id="profile">
+                <option value="precision">2.53 · 9 mm · Präzision · 150 s</option>
+                <option value="duel">2.53 · 9 mm · Duell · 20 s</option>
+                <option value="teiler" selected hidden>.22 l.r. · Teilermessung · Scheibe Nr. 4</option>
+              </select></label
+            ><label
+              >Geschossdurchmesser (mm)<input id="caliber" type="number" min="4" max="15" step="0.01" value="5.6"
+            /></label>
+          </div>
+          <p class="muted ring-only" id="profileHelp"></p>
+          <div class="row">
+            <label class="upload">Foto auswählen<input id="file" type="file" accept="image/*" /></label
+            ><button id="liveCamera" type="button" class="upload">Kamera mit Zielhilfe</button
+            ><label class="upload"
+              >Foto aufnehmen<input id="camera" type="file" accept="image/*" capture="environment"
+            /></label>
+          </div>
+          <p class="muted">
+            Bilder bleiben auf deinem Gerät. „Kamera mit Zielhilfe“ zeigt live, ob die Scheibe vollständig, mittig und
+            gerade im Bild ist. „Foto aufnehmen“ öffnet die normale Handykamera.
+          </p>
+        </div>
+        <div class="grid">
+          <div class="card">
+            <h2>2 · Scheibe prüfen</h2>
+            <div id="stage">
+              <div id="empty">Foto laden. Scheibe und Treffer werden automatisch gesucht.</div>
+              <canvas id="canvas" class="hidden"></canvas>
+            </div>
+            <div class="row tools">
+              <button id="auto" class="primary" disabled>Scheibe + Treffer automatisch erkennen</button>
+            </div>
+            <div class="row tools hidden" id="detectorRow">
+              <label
+                >Treffererkennung
+                <select id="detector">
+                  <option value="rules">Regeln</option>
+                  <option value="ai">KI (offline, Beta)</option>
+                </select></label
+              >
+            </div>
+            <div class="row tools">
+              <label
+                >Zoom
+                <input
+                  id="zoom"
+                  type="range"
+                  min="100"
+                  max="400"
+                  value="100"
+                  step="25"
+                  aria-label="Zoom um die Scheibenmitte"
+                />
+                <span id="zoomValue">100 %</span></label
+              >
+            </div>
+            <details id="corrections">
+              <summary>Messung korrigieren</summary>
+              <div class="row tools">
+                <button id="fine" disabled>Fein einstellen · Lupe</button
+                ><button id="sample">.22-Beispiel laden</button>
+              </div>
+              <div id="finePanel" class="hidden">
+                <p class="muted">
+                  Mit den Tasten verschieben. Die Lupe zeigt Mitte oder rechten Referenzrand, ohne dass dein Finger die
+                  Stelle verdeckt.
+                </p>
+                <div class="row">
+                  <label
+                    >Lupenposition
+                    <select id="focus">
+                      <option value="center">Mitte</option>
+                      <option value="edge">Rechter Außenrand</option>
+                    </select></label
+                  ><label
+                    >Schrittweite
+                    <select id="step">
+                      <option value="0.5">0,5 Pixel · fein</option>
+                      <option value="2" selected>2 Pixel</option>
+                      <option value="10">10 Pixel · grob</option>
+                    </select></label
+                  >
+                </div>
+                <canvas id="loupe" width="320" height="180" aria-label="Vergrößerte Kalibrierungsansicht"></canvas>
+                <div class="row tools">
+                  <button data-nudge="left">Mitte ←</button><button data-nudge="right">Mitte →</button
+                  ><button data-nudge="up">Mitte ↑</button><button data-nudge="down">Mitte ↓</button>
+                </div>
+                <div class="row tools">
+                  <button data-nudge="smaller">Kreis kleiner −</button
+                  ><button data-nudge="larger">Kreis größer +</button
+                  ><button id="fineDone">Einstellung übernehmen</button>
+                </div>
+                <p class="muted" id="fineInfo"></p>
+              </div>
+              <div class="row tools">
+                <button data-mode="center" disabled>① Mitte setzen</button
+                ><button data-mode="edge" id="edge" disabled>② 7er-Außenrand</button
+                ><button id="detect" class="primary" disabled>③ Treffer erkennen</button>
+              </div>
+              <div class="row tools">
+                <button data-mode="add" disabled>Treffer ergänzen</button
+                ><button data-mode="move" disabled>Treffer verschieben</button
+                ><button data-mode="remove" disabled>Treffer entfernen</button
+                ><button id="undo" disabled>Rückgängig</button>
+              </div>
+              <div class="row tools">
+                <label><input type="checkbox" id="overlay" checked /> Ringe einblenden</label
+                ><button id="clear" disabled>Alle Treffer löschen</button>
+              </div>
+              <p class="muted" id="calibrationHelp"></p>
+            </details>
+            <p id="status" role="status" aria-live="polite">Bereit für ein Foto.</p>
+          </div>
+          <div>
+            <div class="card">
+              <h2 id="resultHeading">3 · Bester Teiler</h2>
+              <div class="metric" id="total">—</div>
+              <p id="summary" class="muted">Noch keine bestätigten Messpunkte.</p>
+              <div id="stats" class="ring-only">
+                <div><span class="muted">Treffer</span><strong id="count">0</strong></div>
+                <div><span class="muted">Durchschnitt</span><strong id="average">—</strong></div>
+                <div><span class="muted">Streukreis · Mitte/Mitte</span><strong id="spread">—</strong></div>
+                <div><span class="muted">Bester Teiler</span><strong id="best">—</strong></div>
+              </div>
+              <div id="distribution" class="ring-only" aria-label="Ringverteilung"></div>
+              <details id="hitList">
+                <summary>Einzelne Treffer anzeigen</summary>
+                <div style="overflow: auto">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Nr.</th>
+                        <th>Ringe ≈</th>
+                        <th>Teiler ≈</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody id="hits"></tbody>
+                  </table>
+                </div>
+              </details>
+              <p class="muted ring-only">
+                Ringwertung mit Geschossradius: Berührt der rechnerische Lochrand den höheren Ring, zählt dieser.
+                Grenztreffer am Original prüfen. Die Nummern sind Markierungen, keine zeitliche Schussfolge.
+              </p>
+            </div>
+            <div class="card">
+              <h2>4 · Ergebnis speichern</h2>
+              <label>Schütze<br /><input id="name" maxlength="100" placeholder="Vor- und Nachname" /></label>
+              <p class="ring-only">
+                <label
+                  >Training / Notiz<br /><input id="note" maxlength="250" placeholder="z. B. Training, Serie 1"
+                /></label>
+              </p>
+              <p>
+                <label><input type="checkbox" id="confirmed" /> Scheibe, Mitte, Maßstab und alle Treffer geprüft</label>
+              </p>
+              <button id="save" class="primary" disabled>Ergebnis speichern</button>
+              <p id="saveMessage" role="status" class="muted"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="history" class="hidden">
+        <div class="card">
+          <h2>Schießbuch</h2>
+          <div class="row">
+            <button id="export">Sicherung exportieren</button
+            ><label class="upload"
+              >Sicherung importieren<input id="restore" type="file" accept="application/json,.json"
+            /></label>
+          </div>
+          <p class="muted">
+            Neue Einträge zuerst. Diese Version führt ein eigenes Schießbuch; Sicherungen der alten Teilermessung werden
+            hier nicht importiert. Browserdaten regelmäßig sichern.
+          </p>
+          <p class="muted">
+            KI-Training: Gespeicherte Ergebnisse sind die Trainingsbeispiele für die Offline-KI. Nur speichern, wenn
+            alle Treffer im schwarzen Spiegel richtig markiert sind (fehlende ergänzen, falsche entfernen). Dann
+            „Sicherung exportieren“ und die Datei für das Training weitergeben.
+          </p>
+          <p id="historyStatus" role="status"></p>
+          <div id="entries"></div>
+        </div>
+      </section>
+      <div id="liveView" class="hidden" role="dialog" aria-modal="true" aria-label="Kamera mit Zielhilfe">
+        <div id="liveStage">
+          <video id="liveVideo" playsinline muted autoplay></video><canvas id="liveOverlay" aria-hidden="true"></canvas>
+        </div>
+        <p id="liveHint" role="status" aria-live="polite"></p>
+        <div class="row" id="liveControls">
+          <button id="liveCancel" type="button">Abbrechen</button
+          ><button id="liveTorch" type="button" class="hidden">Licht</button
+          ><button id="liveShoot" type="button" class="primary">Auslösen</button>
+        </div>
+      </div>
+      <footer>
+        Eigene Entwicklung · keine Verbindung zu Blackhole. Scheibenmaße:
+        <a class="link" href="https://dsb.de/fileadmin/dsb/sportordnung/83/" target="_blank" rel="noopener"
+          >DSB Nr. 4</a
+        >
+        /
+        <a class="link" href="https://dsb.de/fileadmin/dsb/sportordnung/86/" target="_blank" rel="noopener"
+          >DSB Nr. 10</a
+        >
+        (online abrufbar, Stand 01.01.2027). Fotoimport und Kameraaufnahme, keine laufende Treffererkennung.
+      </footer>
+    </main>
+    <script>
+      // @inline js
+    </script>
+  </body>
+</html>

@@ -5,10 +5,16 @@ import json
 import build_pwa
 
 
-def test_docs_are_built_from_current_source() -> None:
-    source = build_pwa.SOURCE.read_text(encoding="utf-8")
+def test_outputs_are_built_from_current_src() -> None:
+    source = build_pwa.assemble()
+    assert build_pwa.SOURCE.read_text(encoding="utf-8") == source, "standalone HTML outdated - run: uv run build_pwa.py"
     built = (build_pwa.OUT / "index.html").read_text(encoding="utf-8")
     assert built == build_pwa.build_html(source), "docs/ is outdated - run: uv run build_pwa.py"
+
+
+def test_all_js_modules_are_built() -> None:
+    on_disk = {f.stem for f in (build_pwa.SRC / "js").glob("*.js")}
+    assert on_disk == set(build_pwa.JS_MODULES), "add new src/js modules to JS_MODULES in build_pwa.py"
 
 
 def test_manifest_and_offline_files() -> None:

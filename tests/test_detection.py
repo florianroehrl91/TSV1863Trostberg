@@ -6,11 +6,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 from conftest import REAL_PHOTOS, TARGETS, evaluate_photo
-from PIL import Image
+from PIL import Image, ImageFilter
 from playwright.sync_api import Page
 
 # Minimum hits found per photo (current state; raise when detection improves, never lower silently).
-EXPECTED_FOUND = {"Target Test 1.webp": 9, "Target Test 2.webp": 10, "Target Test 3.webp": 15}
+EXPECTED_FOUND = {"Target Test 1.webp": 10, "Target Test 2.webp": 10, "Target Test 3.webp": 15}
 
 
 @pytest.mark.parametrize("name", list(REAL_PHOTOS))
@@ -62,3 +62,52 @@ def test_angled_photo_is_straightened(page: Page, tmp_path: Path, ax: float, ay:
 def test_straight_photo_is_not_resampled(page: Page) -> None:
     evaluation = evaluate_photo(page, TARGETS / "Target Test 2.webp")
     assert "entzerrt" not in evaluation.status
+
+
+def difficult(source: Path, out: Path, kind: str) -> np.ndarray:
+    """Difficult photo variant; returns the 3x3 source -> variant pixel mapping."""
+    image = Image.open(source).convert("RGB")
+    a = np.asarray(image, np.float32)
+    h, w = a.shape[:2]
+    mapping = np.eye(3)
+    if kind == "light gradient":
+        a = a * np.linspace(0.3, 1.1, w)[None, :, None]
+    elif kind == "shadow":
+        yy, xx = np.mgrid[0:h, 0:w]
+        shade = Image.fromarray(np.where(xx + yy * 0.6 < w * 0.75, 115, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(12))
+        a = a * (np.asarray(shade, np.float32) / 255)[..., None]
+    elif kind == "dark surroundings":  # tight crop around the cream rings on a dark table
+        canvas = Image.new("RGB", (1500, 1500), (25, 25, 25))
+        crop = image.crop((80, 90, 1460, 1470)).resize((1173, 1173))
+        canvas.paste(crop, (160, 160))
+        scale = 1173 / 1380
+        mapping = np.array([[scale, 0, 160 - 80 * scale], [0, scale, 160 - 90 * scale], [0, 0, 1]])
+        a = np.asarray(canvas, np.float32)
+    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(out, quality=92)
+    return mapping
+
+
+@pytest.mark.parametrize("kind", ["light gradient", "shadow", "dark surroundings"])
+def test_difficult_photo(page: Page, tmp_path: Path, kind: str) -> None:
+    name = "Target Test 2.webp"
+    mapping = difficult(TARGETS / name, tmp_path / "difficult.jpg", kind)
+    evaluation = evaluate_photo(page, tmp_path / "difficult.jpg")
+    assert evaluation.center, evaluation.status
+    assert "inneren Ringlinien geprüft" in evaluation.status
+
+    def to_variant(p: tuple[float, float]) -> tuple[float, float]:
+        v = mapping @ [p[0], p[1], 1]
+        return (v[0] / v[2], v[1] / v[2])
+
+    found, false = evaluation.match([to_variant(p) for p in REAL_PHOTOS[name]])
+    assert found >= 8 and false == 0
+
+
+def test_angled_photo_with_light_gradient(page: Page, tmp_path: Path) -> None:
+    hom = tilted(TARGETS / "Target Test 2.webp", tmp_path / "tilted.jpg", 22, 0)
+    difficult(tmp_path / "tilted.jpg", tmp_path / "tilted_gradient.jpg", "light gradient")
+    evaluation = evaluate_photo(page, tmp_path / "tilted_gradient.jpg")
+    assert evaluation.center, evaluation.status
+    assert "entzerrt" in evaluation.status
+    found, false = evaluation.match([tuple((hom @ [x, y, 1])[:2] / (hom @ [x, y, 1])[2]) for x, y in REAL_PHOTOS["Target Test 2.webp"]])
+    assert found >= 8 and false == 0

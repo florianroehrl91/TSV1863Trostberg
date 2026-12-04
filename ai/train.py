@@ -17,7 +17,7 @@ centre, the scale and all confirmed hits. Only save results where every hole is 
 
     uv run ai/train.py stats  --data Sicherung_A.json --data Sicherung_B.json
     uv run ai/train.py train  --data Sicherung_A.json --data Sicherung_B.json --epochs 60
-    uv run ai/train.py export                     # ai/runs/holenet.pt -> Trostberg_Schiessbuch_v0_8.html
+    uv run ai/train.py export                     # ai/runs/holenet.pt -> src/js/holenet-weights.js
     uv run build_pwa.py
 
 The network sees a 384x384 crop centred on the target (+-1.25 radii of the black edge) and predicts a heat
@@ -46,7 +46,7 @@ from torch.nn import functional as F
 ROOT = Path(__file__).parent
 RUNS = ROOT / "runs"
 CHECKPOINT = RUNS / "holenet.pt"
-APP_HTML = ROOT.parent / "Trostberg_Schiessbuch_v0_8.html"
+WEIGHTS_JS = ROOT.parent / "src" / "js" / "holenet-weights.js"
 SIZE, STRIDE, HALF_EXTENT = 384, 4, 1.25
 GRID = SIZE // STRIDE
 BLACK_RADIUS_MM = 100.0
@@ -332,7 +332,7 @@ def train(
 
 
 # ---------- export ----------
-def export(checkpoint: Path, html_path: Path) -> None:
+def export(checkpoint: Path, target: Path) -> None:
     model = HoleNet()
     model.load_state_dict(torch.load(checkpoint))
     layers = []
@@ -356,13 +356,15 @@ def export(checkpoint: Path, html_path: Path) -> None:
         "threshold": 0.4,
         "layers": layers,
     }
-    line = "const HOLE_NET=" + json.dumps(spec, separators=(",", ":")) + ";"
-    html = html_path.read_text(encoding="utf-8")
-    html, n = re.subn(r"^const HOLE_NET=.*;$", lambda _: line, html, count=1, flags=re.MULTILINE)
+    line = "const HOLE_NET = " + json.dumps(spec, separators=(",", ":")) + ";"
+    code = target.read_text(encoding="utf-8")
+    code, n = re.subn(r"^const HOLE_NET\s*=.*;$", lambda _: line, code, count=1, flags=re.MULTILINE)
     if n != 1:
-        raise SystemExit("Marker line 'const HOLE_NET=...;' not found in the app HTML.")
-    html_path.write_text(html, encoding="utf-8")
-    print(f"exported {sum(p.numel() for p in model.parameters())} weights ({len(line) // 1024} KB) into {html_path.name}")
+        raise SystemExit(f"Marker line 'const HOLE_NET = ...;' not found in {target}.")
+    target.write_text(code, encoding="utf-8")
+    print(
+        f"exported {sum(p.numel() for p in model.parameters())} weights ({len(line) // 1024} KB) into {target.name} - now run: uv run build_pwa.py"
+    )
 
 
 def main() -> None:
@@ -390,14 +392,14 @@ def main() -> None:
     )
     e = sub.add_parser("export")
     e.add_argument("--checkpoint", type=Path, default=CHECKPOINT)
-    e.add_argument("--html", type=Path, default=APP_HTML, help="app HTML that receives the weights")
+    e.add_argument("--target", type=Path, default=WEIGHTS_JS, help="JS file that receives the weights")
     args = parser.parse_args()
     if args.command == "stats":
         stats(args.data)
     elif args.command == "train":
         train(args.data, args.epochs, args.batch, args.lr, args.threads, args.val)
     else:
-        export(args.checkpoint, args.html)
+        export(args.checkpoint, args.target)
 
 
 if __name__ == "__main__":
