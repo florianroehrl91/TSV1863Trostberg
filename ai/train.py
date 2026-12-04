@@ -71,10 +71,7 @@ LAYERS = [
 class HoleNet(nn.Module):
     def __init__(self) -> None:
         super().__init__()
-        self.convs = nn.ModuleList(
-            nn.Conv2d(i, o, k, s, padding=d * (k // 2), dilation=d)
-            for i, o, k, s, d in LAYERS
-        )
+        self.convs = nn.ModuleList(nn.Conv2d(i, o, k, s, padding=d * (k // 2), dilation=d) for i, o, k, s, d in LAYERS)
         with torch.no_grad():
             self.convs[-1].bias[0] = -4.0  # few hole cells: start with a low heat prior
 
@@ -103,12 +100,8 @@ def load_backups(paths: list[Path]) -> list[Target]:
         for r in data["records"]:
             if r["id"] in targets or not r["hits"]:
                 continue
-            photo = Image.open(
-                io.BytesIO(base64.b64decode(r["photo"].split(",", 1)[1]))
-            ).convert("RGB")
-            black = (
-                r["radius"] * BLACK_RADIUS_MM / REFERENCE_MM.get(r["profile"], 100.0)
-            )
+            photo = Image.open(io.BytesIO(base64.b64decode(r["photo"].split(",", 1)[1]))).convert("RGB")
+            black = r["radius"] * BLACK_RADIUS_MM / REFERENCE_MM.get(r["profile"], 100.0)
             hits = np.array([[h["x"], h["y"]] for h in r["hits"]], np.float32)
             # Pre-scale (anti-aliased) to about the network scale, like the app's smooth canvas drawImage.
             f = max(1.0, black / (SIZE / (2 * HALF_EXTENT)))
@@ -126,9 +119,7 @@ def load_backups(paths: list[Path]) -> list[Target]:
     return list(targets.values())
 
 
-def crop(
-    target: Target, rng: random.Random | None
-) -> tuple[np.ndarray, np.ndarray, tuple[float, float, float]]:
+def crop(target: Target, rng: random.Random | None) -> tuple[np.ndarray, np.ndarray, tuple[float, float, float]]:
     """Network input around the target; with rng: random rotation, scale, shift, flips and photo effects.
 
     Returns pixels, hole centres and the black edge (x, y, radius) in crop pixels."""
@@ -169,15 +160,10 @@ def crop(
             image = Image.open(buffer).convert("RGB")
     pixels = np.asarray(image, np.float32) / 255.0
     if rng:
-        pixels = pixels * rng.uniform(0.75, 1.2) * np.array(
-            [rng.uniform(0.92, 1.08) for _ in range(3)], np.float32
-        ) + rng.uniform(-0.08, 0.08)
-    inside = (
-        (holes[:, 0] >= 0)
-        & (holes[:, 0] < SIZE)
-        & (holes[:, 1] >= 0)
-        & (holes[:, 1] < SIZE)
-    )
+        pixels = pixels * rng.uniform(0.75, 1.2) * np.array([rng.uniform(0.92, 1.08) for _ in range(3)], np.float32) + rng.uniform(
+            -0.08, 0.08
+        )
+    inside = (holes[:, 0] >= 0) & (holes[:, 0] < SIZE) & (holes[:, 1] >= 0) & (holes[:, 1] < SIZE)
     return pixels, holes[inside], black
 
 
@@ -193,16 +179,11 @@ def targets_for(
     for x, y in holes:
         gx, gy = x / STRIDE, y / STRIDE
         cx, cy = int(gx), int(gy)
-        heat = np.maximum(
-            heat, np.exp(-((xs - cx) ** 2 + (ys - cy) ** 2) / (2 * sigma**2))
-        )
+        heat = np.maximum(heat, np.exp(-((xs - cx) ** 2 + (ys - cy) ** 2) / (2 * sigma**2)))
         offset[:, cy, cx] = (gx - cx, gy - cy)
         mask[cy, cx] = 1
     heat[mask > 0] = 1.0
-    inside = (
-        np.hypot((xs + 0.5) * STRIDE - black[0], (ys + 0.5) * STRIDE - black[1])
-        <= black[2]
-    )
+    inside = np.hypot((xs + 0.5) * STRIDE - black[0], (ys + 0.5) * STRIDE - black[1]) <= black[2]
     weight = np.maximum(inside, heat > 0.05).astype(np.float32)
     return heat, offset, mask, weight
 
@@ -228,9 +209,7 @@ class CropDataset(torch.utils.data.Dataset):
         )
 
 
-def focal_loss(
-    logits: torch.Tensor, heat: torch.Tensor, weight: torch.Tensor
-) -> torch.Tensor:
+def focal_loss(logits: torch.Tensor, heat: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
     """CenterNet focal loss on the heat map."""
     p = torch.sigmoid(logits).clamp(1e-4, 1 - 1e-4)
     positive = heat.eq(1).float()
@@ -271,9 +250,7 @@ def evaluate(model: nn.Module, targets: list[Target], threshold: float = 0.4) ->
             )[0]
             # Same rule as the app: only detections inside the black count.
             pred = [q for q in pred if math.dist(q, black[:2]) <= black[2] * 0.98]
-            truth = np.array(
-                [q for q in truth if math.dist(q, black[:2]) <= black[2] * 0.98]
-            ).reshape(-1, 2)
+            truth = np.array([q for q in truth if math.dist(q, black[:2]) <= black[2] * 0.98]).reshape(-1, 2)
             tol = 1.5 / BLACK_RADIUS_MM * SIZE / (2 * HALF_EXTENT)
             left = list(pred)
             for p in truth:
@@ -288,9 +265,7 @@ def evaluate(model: nn.Module, targets: list[Target], threshold: float = 0.4) ->
     return f"recall {tp / max(1, tp + fn):.2f} precision {tp / max(1, tp + fp):.2f} (found {tp}, missed {fn}, false {fp})"
 
 
-def split(
-    targets: list[Target], val_fraction: float
-) -> tuple[list[Target], list[Target]]:
+def split(targets: list[Target], val_fraction: float) -> tuple[list[Target], list[Target]]:
     ordered = sorted(targets, key=lambda t: t.id)
     random.Random(0).shuffle(ordered)
     n_val = max(1, round(len(ordered) * val_fraction)) if len(ordered) >= 5 else 0
@@ -302,9 +277,7 @@ def stats(paths: list[Path]) -> None:
     holes = sum(len(t.hits) for t in targets)
     print(f"{len(targets)} saved targets with {holes} marked hits")
     if len(targets) < 30:
-        print(
-            "Hint: aim for at least 30-50 targets (several hundred holes) in different light before training."
-        )
+        print("Hint: aim for at least 30-50 targets (several hundred holes) in different light before training.")
 
 
 def train(
@@ -318,13 +291,9 @@ def train(
     torch.set_num_threads(threads)
     targets = load_backups(paths)
     if len(targets) < 5:
-        raise SystemExit(
-            f"Only {len(targets)} saved targets with hits found - at least 5 are needed, 30+ recommended."
-        )
+        raise SystemExit(f"Only {len(targets)} saved targets with hits found - at least 5 are needed, 30+ recommended.")
     train_set, val_set = split(targets, val_fraction)
-    print(
-        f"{len(train_set)} training / {len(val_set)} validation targets, {sum(len(t.hits) for t in train_set)} training hits"
-    )
+    print(f"{len(train_set)} training / {len(val_set)} validation targets, {sum(len(t.hits) for t in train_set)} training hits")
     repeats = max(1, 2000 // len(train_set))  # each epoch shows ~2000 random variations
     loader = torch.utils.data.DataLoader(
         CropDataset(train_set, repeats, True),
@@ -337,9 +306,7 @@ def train(
     model = HoleNet()
     optimiser = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
     steps = epochs * len(loader)
-    schedule = torch.optim.lr_scheduler.OneCycleLR(
-        optimiser, lr, total_steps=steps, pct_start=0.1
-    )
+    schedule = torch.optim.lr_scheduler.OneCycleLR(optimiser, lr, total_steps=steps, pct_start=0.1)
     RUNS.mkdir(exist_ok=True)
     start = time.time()
     for epoch in range(epochs):
@@ -377,12 +344,8 @@ def export(checkpoint: Path, html_path: Path) -> None:
                 "k": k,
                 "stride": s,
                 "dilation": d,
-                "w": base64.b64encode(
-                    conv.weight.detach().numpy().astype(np.float16).tobytes()
-                ).decode(),
-                "b": base64.b64encode(
-                    conv.bias.detach().numpy().astype(np.float16).tobytes()
-                ).decode(),
+                "w": base64.b64encode(conv.weight.detach().numpy().astype(np.float16).tobytes()).decode(),
+                "b": base64.b64encode(conv.bias.detach().numpy().astype(np.float16).tobytes()).decode(),
             }
         )
     spec = {
@@ -395,21 +358,15 @@ def export(checkpoint: Path, html_path: Path) -> None:
     }
     line = "const HOLE_NET=" + json.dumps(spec, separators=(",", ":")) + ";"
     html = html_path.read_text(encoding="utf-8")
-    html, n = re.subn(
-        r"^const HOLE_NET=.*;$", lambda _: line, html, count=1, flags=re.MULTILINE
-    )
+    html, n = re.subn(r"^const HOLE_NET=.*;$", lambda _: line, html, count=1, flags=re.MULTILINE)
     if n != 1:
         raise SystemExit("Marker line 'const HOLE_NET=...;' not found in the app HTML.")
     html_path.write_text(html, encoding="utf-8")
-    print(
-        f"exported {sum(p.numel() for p in model.parameters())} weights ({len(line) // 1024} KB) into {html_path.name}"
-    )
+    print(f"exported {sum(p.numel() for p in model.parameters())} weights ({len(line) // 1024} KB) into {html_path.name}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("stats", "train"):
         p = sub.add_parser(name)
@@ -433,9 +390,7 @@ def main() -> None:
     )
     e = sub.add_parser("export")
     e.add_argument("--checkpoint", type=Path, default=CHECKPOINT)
-    e.add_argument(
-        "--html", type=Path, default=APP_HTML, help="app HTML that receives the weights"
-    )
+    e.add_argument("--html", type=Path, default=APP_HTML, help="app HTML that receives the weights")
     args = parser.parse_args()
     if args.command == "stats":
         stats(args.data)

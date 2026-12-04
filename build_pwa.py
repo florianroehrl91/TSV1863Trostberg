@@ -58,9 +58,7 @@ self.addEventListener('fetch',e=>{
 
 
 def extract_logo(html: str) -> Image.Image:
-    match = re.search(
-        r"\$\('logo'\)\.src='data:image/png;base64,([A-Za-z0-9+/=]+)'", html
-    )
+    match = re.search(r"\$\('logo'\)\.src='data:image/png;base64,([A-Za-z0-9+/=]+)'", html)
     if not match:
         raise SystemExit("Logo not found in source HTML.")
     return Image.open(io.BytesIO(base64.b64decode(match.group(1)))).convert("RGBA")
@@ -74,9 +72,7 @@ def icon(logo: Image.Image, size: int, content_ratio: float) -> Image.Image:
         (round(logo.width * factor), round(logo.height * factor)),
         Image.Resampling.LANCZOS,
     )
-    canvas.alpha_composite(
-        scaled, ((size - scaled.width) // 2, (size - scaled.height) // 2)
-    )
+    canvas.alpha_composite(scaled, ((size - scaled.width) // 2, (size - scaled.height) // 2))
     return canvas.convert("RGB")
 
 
@@ -130,20 +126,14 @@ def main() -> None:
     logo = extract_logo(source)
     icon(logo, 192, 0.9).save(ICONS / "icon-192.png", optimize=True)
     icon(logo, 512, 0.9).save(ICONS / "icon-512.png", optimize=True)
-    icon(logo, 512, 0.7).save(
-        ICONS / "icon-maskable-512.png", optimize=True
-    )  # Android safe zone
+    icon(logo, 512, 0.7).save(ICONS / "icon-maskable-512.png", optimize=True)  # Android safe zone
     icon(logo, 180, 0.85).save(ICONS / "apple-touch-icon.png", optimize=True)
 
     page = build_html(source)
     (OUT / "index.html").write_text(page, encoding="utf-8")
-    (OUT / "manifest.webmanifest").write_text(
-        json.dumps(manifest(), ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    (OUT / "manifest.webmanifest").write_text(json.dumps(manifest(), ensure_ascii=False, indent=2), encoding="utf-8")
     version = hashlib.sha256(page.encode()).hexdigest()[:12]
-    (OUT / "sw.js").write_text(
-        SW_TEMPLATE.replace("__VERSION__", version), encoding="utf-8"
-    )
+    (OUT / "sw.js").write_text(SW_TEMPLATE.replace("__VERSION__", version), encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
     print(f"PWA built in {OUT} (cache version {version})")
 

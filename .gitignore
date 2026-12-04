@@ -6,3 +6,5 @@ Scheiben/
 __pycache__/
 ai/__pycache__/
 ai/runs/
+.venv/
+.pytest_cache/

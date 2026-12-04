@@ -1,0 +1,42 @@
+version: "3"
+
+tasks:
+  setup:
+    desc: Install test dependencies and the headless browser
+    cmds:
+      - uv sync
+      - uv run playwright install chromium-headless-shell
+
+  build:
+    desc: Build the installable PWA in docs/ from the source HTML
+    cmds:
+      - uv run build_pwa.py
+
+  lint:
+    desc: Lint and format-check the Python code
+    cmds:
+      - uvx ruff check .
+      - uvx ruff format --check .
+
+  test:
+    desc: Build, then run the smoke tests of the whole app
+    deps: [build]
+    cmds:
+      - uv run pytest {{.CLI_ARGS}}
+
+  ci:
+    desc: Everything CI should run
+    cmds:
+      - task: lint
+      - task: test
+
+  train:
+    desc: "Train the offline AI from app backups, e.g. task train -- --data Sicherung.json"
+    cmds:
+      - uv run ai/train.py train {{.CLI_ARGS}}
+
+  export-model:
+    desc: Embed the trained AI weights into the app HTML, then rebuild
+    cmds:
+      - uv run ai/train.py export
+      - task: build
