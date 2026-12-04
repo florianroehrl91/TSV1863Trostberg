@@ -111,3 +111,23 @@ def test_angled_photo_with_light_gradient(page: Page, tmp_path: Path) -> None:
     assert "entzerrt" in evaluation.status
     found, false = evaluation.match([tuple((hom @ [x, y, 1])[:2] / (hom @ [x, y, 1])[2]) for x, y in REAL_PHOTOS["Target Test 2.webp"]])
     assert found >= 8 and false == 0
+
+
+# Phone photo (Galaxy S23 Ultra, 4000x3000, EXIF rotation) of a precision target with 9 hand-made holes:
+# 7 in the black, 2 on the cream; a diagonal glare crosses the black. Positions in app pixels after straightening.
+PHONE_HOLES = [(539, 739), (450, 834), (672, 840), (363, 942), (871, 936), (803, 1174), (860, 1285), (1064, 1200), (1133, 1249)]
+
+
+@pytest.mark.parametrize("profile", ["teiler", "precision"])
+def test_phone_photo_with_glare(page: Page, profile: str) -> None:
+    evaluation = evaluate_photo(page, TARGETS / "Handy Test 1.jpg", profile)
+    assert "inneren Ringlinien geprüft" in evaluation.status  # was: "Nur Außenrand erkannt"
+    assert "entzerrt" in evaluation.status  # slight phone tilt: rings shifted against each other
+    left, found = list(evaluation.hits), 0
+    for t in PHONE_HOLES:
+        best = min(left, key=lambda h: math.dist(h, t), default=None)
+        if best and math.dist(best, t) <= evaluation.radius * 0.035:
+            left.remove(best)
+            found += 1
+    # Current state with hand-made holes (raise when detection improves, never lower silently).
+    assert found >= 5 and len(left) <= 1

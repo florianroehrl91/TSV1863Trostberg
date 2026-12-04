@@ -334,9 +334,15 @@ function straighteningHomography(pix, W, H, edge) {
   const Qe = edgeConic(at, edge, c, s);
   if (!Qe) return null;
   const ef = ellipseOf(Qe);
-  // Decide on the full-resolution edge: below ~7° the photo is left untouched.
-  if (!ef || ef.b / ef.a >= 0.993) return null;
-  const Qr = ringConic(at, edge, 0.75, c, s);
+  if (!ef) return null;
+  const Qr = ringConic(at, edge, 0.75, c, s),
+    Qm = ringConic(at, edge, 0.5, c, s),
+    er = Qr && ellipseOf(Qr),
+    em = Qm && ellipseOf(Qm),
+    // A slightly tilted phone keeps the black edge almost round, but shifts the ring lines against each other
+    // (perspective). Shift between the 9- and 8-ring line in black-edge radii; straight photos stay below ~0.007.
+    shift = er && em ? Math.hypot(er.x - em.x, er.y - em.y) : 0;
+  if (ef.b / ef.a >= 0.993 && shift < 0.012) return null;
   let H1 = [
       [1, 0, 0],
       [0, 1, 0],
@@ -412,7 +418,7 @@ function straighteningHomography(pix, W, H, edge) {
       [0, 0, 1],
     ];
   const G = mat3.mul(mat3.mul(mat3.mul(mat3.mul(R, S), Rt), T), mat3.mul(H1, Nn)); // pixels -> circle of radius e.a around 0
-  return { G, radius: e.a, perspective, ratio: ef.b / ef.a };
+  return { G, radius: e.a, perspective, ratio: ef.b / ef.a, shift };
 }
 function cubicRoots(a, b, c) {
   // x³ + a x² + b x + c = 0
@@ -442,7 +448,7 @@ function straightenPhoto() {
   const sc = small.getContext('2d');
   sc.drawImage(img, 0, 0, small.width, small.height);
   const se = findEllipse(sc.getImageData(0, 0, small.width, small.height).data, small.width, small.height);
-  if (!se || se.b / se.a >= 0.997) return null;
+  if (!se) return null;
   const sx = cv.width / small.width,
     edge = { x: se.x * sx, y: se.y * sx, a: se.a * sx, b: se.b * sx, angle: se.angle };
   ctx.drawImage(img, 0, 0, cv.width, cv.height);
