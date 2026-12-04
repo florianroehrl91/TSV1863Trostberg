@@ -5,7 +5,7 @@
 <body class="teiler"><header><img id="logo" alt="Vereinslogo"><div><h1>Trostberg · Schießbuch</h1><p>Fotoauswertung · Offline-Prototyp 0.8</p></div></header>
 <main><details class="card" id="clubSchedule"><summary><strong>Vereinstermine · Heute</strong></summary>
 <label>Zeitraum <select id="clubPeriod"><option value="day">Heute</option><option value="week">Diese Woche</option><option value="month">Dieser Monat</option></select></label>
-<p id="clubStatus" class="muted"></p><ul id="clubList"></ul>
+<p id="clubStatus" class="muted"></p><div id="clubList"></div>
 <a href="https://www.sportschuetzen-trostberg.eu/termine" target="_blank" rel="noopener">Live-Kalender öffnen</a> · <a href="https://calendar.google.com/calendar/render?cid=sportschuetzenintrostberg%40gmail.com" target="_blank" rel="noopener">In Google Kalender öffnen</a></details>
 <script>
 (() => {
@@ -30,11 +30,20 @@
     const first = start.toISOString().slice(0,10), last = end.toISOString().slice(0,10);
     const list = panel.querySelector('#clubList');
     list.replaceChildren();
+    const headings = new Intl.DateTimeFormat('de-DE', {weekday:'long', day:'numeric', month:'long', year:'numeric', timeZone:'UTC'});
+    let previousDay, entries;
     for (const [day, until, time, title] of events) {
       if (day > last || until < first) continue;
+      if (day !== previousDay) {
+        const heading = document.createElement('h3');
+        heading.textContent = headings.format(new Date(day + 'T12:00:00Z'));
+        entries = document.createElement('ul');
+        list.append(heading, entries);
+        previousDay = day;
+      }
       const item = document.createElement('li');
-      item.textContent = day.split('-').reverse().join('.') + ' · ' + (time ? time + ' Uhr · ' : '') + title;
-      list.append(item);
+      item.textContent = (time ? time + ' Uhr · ' : '') + title;
+      entries.append(item);
     }
     const available = first >= '2026-11-30' && last < '2027-03-01';
     panel.querySelector('#clubStatus').textContent = (list.children.length ? '' : available ? 'Keine Termine im gewählten Zeitraum. ' : 'Für diesen Zeitraum bitte den Live-Kalender öffnen. ') + 'Kalenderstand 04.12.2026';
