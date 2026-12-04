@@ -8,7 +8,7 @@ tasks:
       - uv run playwright install chromium-headless-shell
 
   build:
-    desc: Build the installable PWA in docs/ from the source HTML
+    desc: Build the standalone HTML and the installable PWA in docs/ from src/
     cmds:
       - uv run build_pwa.py
 
@@ -17,6 +17,12 @@ tasks:
     cmds:
       - uvx ruff check .
       - uvx ruff format --check .
+
+  format:
+    desc: Format the app sources in src/ (needs Node.js)
+    cmds:
+      - npx --yes prettier@3.6.2 --write "src/js/*.js" "src/css/*.css"
+      - npx --yes prettier@3.6.2 --write --parser html --html-whitespace-sensitivity css src/index.html
 
   test:
     desc: Build, then run the smoke tests of the whole app
@@ -36,7 +42,7 @@ tasks:
       - uv run ai/train.py train {{.CLI_ARGS}}
 
   export-model:
-    desc: Embed the trained AI weights into the app HTML, then rebuild
+    desc: Write the trained AI weights into src/js/holenet-weights.js, then rebuild
     cmds:
       - uv run ai/train.py export
       - task: build
