@@ -321,3 +321,101 @@ function refineInnerRings(pix, W, H, initial, reference) {
     r = scales.length ? scales[Math.floor(scales.length / 2)] : R;
   return { ...initial, center: c, radius: r, innerVerified: true, ringsUsed: fits.length };
 }
+
+// Fallback for difficult photos (light gradients, shadows, dark surroundings), where one global brightness
+// threshold cannot separate the black mark: every dark->light edge votes along its gradient towards the
+// darker side. Edges of the black mark and of the concentric ring lines all point at the same centre,
+// shadow edges and print spread their votes. Candidates are confirmed by a radial dark->light step.
+// Returns {center, radius} (round = true: refined circle, else rough values for the ellipse fit) or null.
+function findTargetByEdges(pix, W, H, round = true) {
+  const N = W * H,
+    gray = boxBlur(grayOf(pix, N), W, H, 1),
+    minDim = Math.min(W, H),
+    rMin = 0.1 * minDim,
+    rMax = 0.62 * minDim;
+  const gx = new Float32Array(N),
+    gy = new Float32Array(N),
+    mags = [];
+  for (let y = 1; y < H - 1; y++)
+    for (let x = 1; x < W - 1; x++) {
+      const k = y * W + x,
+        a = gray[k - W - 1],
+        b = gray[k - W],
+        c = gray[k - W + 1],
+        d = gray[k - 1],
+        f = gray[k + 1],
+        g = gray[k + W - 1],
+        h = gray[k + W],
+        i = gray[k + W + 1];
+      gx[k] = c + 2 * f + i - a - 2 * d - g;
+      gy[k] = g + 2 * h + i - a - 2 * b - c;
+      mags.push(Math.hypot(gx[k], gy[k]));
+    }
+  const sorted = Float32Array.from(mags).sort(),
+    edgeMin = Math.max(60, sorted[Math.floor(sorted.length * 0.9)]);
+  // Votes on a half-resolution grid.
+  const AW = W >> 1,
+    AH = H >> 1,
+    acc = new Float32Array(AW * AH);
+  for (let y = 1; y < H - 1; y++)
+    for (let x = 1; x < W - 1; x++) {
+      const k = y * W + x,
+        m = Math.hypot(gx[k], gy[k]);
+      if (m < edgeMin) continue;
+      const ux = -gx[k] / m,
+        uy = -gy[k] / m;
+      for (let d = rMin * 0.15; d <= rMax; d += 1.5) {
+        const cx = (x + ux * d) >> 1,
+          cy = (y + uy * d) >> 1;
+        if (cx < 0 || cy < 0 || cx >= AW || cy >= AH) break;
+        acc[cy * AW + cx] += 1;
+      }
+    }
+  const smooth = boxBlur(acc, AW, AH, 2),
+    peaks = [];
+  for (let y = 2; y < AH - 2; y++)
+    for (let x = 2; x < AW - 2; x++) {
+      const v = smooth[y * AW + x];
+      if (v > 0) peaks.push({ x, y, v });
+    }
+  peaks.sort((a, b) => b.v - a.v);
+  const chosen = [];
+  for (const p of peaks) {
+    if (chosen.length >= 6) break;
+    if (chosen.every((q) => Math.hypot(q.x - p.x, q.y - p.y) > minDim * 0.05)) chosen.push(p);
+  }
+  const at = sampler(gray, W, H);
+  for (const p of chosen) {
+    const c = { x: p.x * 2 + 1, y: p.y * 2 + 1 };
+    // Along each ray: the strongest dark->light step whose outside stays bright (paper). White ring lines
+    // inside the black and thin printed lines on the paper fail that test, so this finds the black edge.
+    const radii = [];
+    for (let i = 0; i < 90; i++) {
+      const a = (i * Math.PI) / 45,
+        co = Math.cos(a),
+        si = Math.sin(a);
+      let best = 0,
+        bestR = 0;
+      for (let r = rMin; r <= rMax; r += 1) {
+        const inner = at(c.x + (r - 4) * co, c.y + (r - 4) * si),
+          outer = Math.min(at(c.x + (r + 4) * co, c.y + (r + 4) * si), at(c.x + (r + 11) * co, c.y + (r + 11) * si));
+        if (outer - inner > 18 && outer > inner * 1.6 && outer - inner > best) {
+          best = outer - inner;
+          bestR = r;
+        }
+      }
+      if (bestR) radii.push(bestR);
+    }
+    if (radii.length < 45) continue;
+    const sortedRadii = [...radii].sort((a, b) => a - b),
+      bestR = sortedRadii[sortedRadii.length >> 1],
+      // An angled photo turns the circle into an ellipse: accept radii within ±15 % of the median.
+      consistent = radii.filter((r) => Math.abs(r - bestR) <= bestR * (round ? 0.05 : 0.15)).length;
+    if (consistent < (round ? 40 : 45)) continue;
+    const candidate = { center: c, radius: bestR, area: 0 };
+    if (!round) return candidate;
+    const refined = refineCircle(gray, W, H, candidate);
+    if (refined) return refined;
+  }
+  return null;
+}

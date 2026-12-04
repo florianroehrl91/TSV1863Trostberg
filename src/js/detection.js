@@ -33,7 +33,7 @@ function autoCalibrate(withHits) {
   const sc = small.getContext('2d');
   sc.drawImage(img, 0, 0, small.width, small.height);
   const pixels = sc.getImageData(0, 0, small.width, small.height).data,
-    outer = findTarget(pixels, small.width, small.height),
+    outer = findTarget(pixels, small.width, small.height) || findTargetByEdges(pixels, small.width, small.height),
     result = outer ? refineInnerRings(pixels, small.width, small.height, outer, profile().reference) : null;
   if (!result) {
     draw();

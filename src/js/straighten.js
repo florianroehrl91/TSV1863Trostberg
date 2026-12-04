@@ -214,33 +214,42 @@ function findEllipse(pix, W, H) {
     }
     blobs.sort((a, b) => b.area - a.area);
     for (const b of blobs) {
-      const s = (b.rx + b.ry) / 2,
-        ps = [];
-      for (let i = 0; i < 144; i++) {
-        const ang = (i * Math.PI) / 72,
-          co = Math.cos(ang),
-          si = Math.sin(ang),
-          rexp = 1 / Math.hypot(co / b.rx, si / b.ry);
-        let bestScore = 0,
-          bestD = 0;
-        for (let d = rexp * 0.75; d <= rexp * 1.25; d += 0.5) {
-          const inner = (at(b.x + (d - 2) * co, b.y + (d - 2) * si) + at(b.x + (d - 4) * co, b.y + (d - 4) * si)) / 2,
-            outer = (at(b.x + (d + 2) * co, b.y + (d + 2) * si) + at(b.x + (d + 4) * co, b.y + (d + 4) * si)) / 2;
-          if (outer - inner > bestScore) {
-            bestScore = outer - inner;
-            bestD = d;
-          }
-        }
-        if (bestScore > 35) ps.push({ x: (b.x + bestD * co - b.x) / s, y: (b.y + bestD * si - b.y) / s });
-      }
-      if (ps.length < 85) continue;
-      const fit = robustEllipse(ps, 80);
-      if (!fit || fit.rms > 0.015) continue;
-      const e = fit.e;
-      return { x: b.x + e.x * s, y: b.y + e.y * s, a: e.a * s, b: e.b * s, angle: e.angle };
+      const e = ellipseFromBlob(at, b);
+      if (e) return e;
     }
   }
-  return null;
+  // Difficult light (gradients, shadows) or dark surroundings: locate the mark by its edges instead.
+  const rough = findTargetByEdges(pix, W, H, false);
+  return rough
+    ? ellipseFromBlob(at, { x: rough.center.x, y: rough.center.y, rx: rough.radius, ry: rough.radius })
+    : null;
+}
+// Fit the dark->light edge around a rough blob (centre, half-axes) as an ellipse; null if it is not one.
+function ellipseFromBlob(at, b) {
+  const s = (b.rx + b.ry) / 2,
+    ps = [];
+  for (let i = 0; i < 144; i++) {
+    const ang = (i * Math.PI) / 72,
+      co = Math.cos(ang),
+      si = Math.sin(ang),
+      rexp = 1 / Math.hypot(co / b.rx, si / b.ry);
+    let bestScore = 0,
+      bestD = 0;
+    for (let d = rexp * 0.75; d <= rexp * 1.25; d += 0.5) {
+      const inner = (at(b.x + (d - 2) * co, b.y + (d - 2) * si) + at(b.x + (d - 4) * co, b.y + (d - 4) * si)) / 2,
+        outer = (at(b.x + (d + 2) * co, b.y + (d + 2) * si) + at(b.x + (d + 4) * co, b.y + (d + 4) * si)) / 2;
+      if (outer - inner > bestScore) {
+        bestScore = outer - inner;
+        bestD = d;
+      }
+    }
+    if (bestScore > 35) ps.push({ x: (b.x + bestD * co - b.x) / s, y: (b.y + bestD * si - b.y) / s });
+  }
+  if (ps.length < 85) return null;
+  const fit = robustEllipse(ps, 80);
+  if (!fit || fit.rms > 0.015) return null;
+  const e = fit.e;
+  return { x: b.x + e.x * s, y: b.y + e.y * s, a: e.a * s, b: e.b * s, angle: e.angle };
 }
 // White ring line at `ratio` x edge radius, searched along rays; conic in coordinates normalised by (c, s).
 function ringConic(at, edge, ratio, c, s) {
