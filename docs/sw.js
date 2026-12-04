@@ -1,6 +1,6 @@
 'use strict';
 // One cache per app location: the main app and the beta share the github.io origin.
-const SCOPE=new URL('./',self.location).pathname,PREFIX='schiessbuch:'+SCOPE+':',CACHE=PREFIX+'e2288e03759a';
+const SCOPE=new URL('./',self.location).pathname,PREFIX='schiessbuch:'+SCOPE+':',CACHE=PREFIX+'9b2d4a93253a';
 const SUBAPPS=['beta/']; // apps below this one (beta/) handle their own requests
 const FILES=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png','./icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});

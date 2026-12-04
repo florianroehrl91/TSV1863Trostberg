@@ -1348,11 +1348,75 @@ function detectHoles(pix, W, H, c, r, diameter = 5.6, reference = 100) {
   const holeR = Math.max(nominalR * 0.3, Math.min(nominalR * 1.3, Math.sqrt(singleArea / Math.PI) + line)),
     coreR = Math.max(1, holeR - line);
   const found = [];
-  let groups = 0;
+  let groups = 0,
+    printed = 0;
+  // A hole on a printed digit merges with the glyph, so the blob fails the shape tests. The hole is still
+  // much thicker than the digit's strokes: measure the stroke half-width along the blob's ridge (median),
+  // keep only parts clearly thicker than that and accept round, hole-sized ones.
+  function holesOnPrint(b) {
+    const ridge = [];
+    for (const v of b.px) {
+      const d = dist[v];
+      if ((d >= dist[v - 1] && d >= dist[v + 1]) || (d >= dist[v - W] && d >= dist[v + W])) ridge.push(d);
+    }
+    ridge.sort((p, q) => p - q);
+    const stroke = ridge.length ? ridge[ridge.length >> 1] : 0,
+      coreLimit = Math.max(line + 1, holeR * 0.5, stroke * 1.6);
+    if (coreLimit > holeR * 0.85) return []; // strokes as thick as holes: cannot tell them apart
+    const coreArea = Math.PI * (holeR - coreLimit) ** 2,
+      inCore = new Map(),
+      out = [];
+    for (const v of b.px) if (dist[v] >= coreLimit) inCore.set(v, true);
+    for (const start of inCore.keys()) {
+      if (!inCore.get(start)) continue;
+      const stack = [start],
+        core = [];
+      inCore.set(start, false);
+      while (stack.length) {
+        const v = stack.pop();
+        core.push(v);
+        for (const u of [v - 1, v + 1, v - W, v + W])
+          if (inCore.get(u)) {
+            inCore.set(u, false);
+            stack.push(u);
+          }
+      }
+      let sx = 0,
+        sy = 0,
+        minX = W,
+        maxX = 0,
+        minY = H,
+        maxY = 0;
+      for (const v of core) {
+        const x = v % W,
+          y = (v - x) / W;
+        sx += x;
+        sy += y;
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+      }
+      const bw = maxX - minX + 1,
+        bh = maxY - minY + 1;
+      // A real hole reaches (almost) the full hole radius; thick stroke junctions inside digits do not.
+      let deepest = 0;
+      for (const v of core) deepest = Math.max(deepest, dist[v]);
+      if (deepest < holeR * 0.85 || core.length < Math.max(6, coreArea * 0.6) || core.length > coreArea * 3) continue;
+      if (Math.max(bw, bh) / Math.min(bw, bh) > 1.6 || core.length / (bw * bh) < 0.5) continue;
+      out.push({ x: sx / core.length, y: sy / core.length });
+    }
+    return out;
+  }
   for (const b of comps) {
     if (b.maxD < holeR * 0.45 || b.maxD > holeR * 1.6) continue;
-    if (b.enclosed > Math.max(3, holeR * holeR * 0.12)) continue;
-    if (b.tail > Math.PI * coreR * coreR * 8 || b.fill < 0.5 || b.wid > coreR * 2.8) continue;
+    if (b.enclosed > Math.max(3, holeR * holeR * 0.12) || b.fill < 0.5) {
+      const onPrint = holesOnPrint(b);
+      found.push(...onPrint);
+      if (onPrint.length) printed += onPrint.length;
+      continue;
+    }
+    if (b.tail > Math.PI * coreR * coreR * 8 || b.wid > coreR * 2.8) continue;
     // Overlapping holes share area: single holes measure ~0.8-1.4 single areas, a double ~1.8-1.9, a triple ~2.9.
     const ratio = b.tail / singleArea,
       n = ratio < 1.6 ? 1 : Math.min(6, Math.round(ratio));
@@ -1407,7 +1471,7 @@ function detectHoles(pix, W, H, c, r, diameter = 5.6, reference = 100) {
       found.push(m ? { x: sx / m, y: sy / m } : p);
     }
   }
-  return { hits: found.sort((p, q) => p.y - q.y || p.x - q.x), groups, holeR, threshold };
+  return { hits: found.sort((p, q) => p.y - q.y || p.x - q.x), groups, printed, holeR, threshold };
 }
 // Finding the black aiming mark and its centre.
 // 3x3 minimum: bridges thin bright ring lines so the black mark stays one connected region.

@@ -10,7 +10,7 @@ from PIL import Image, ImageFilter
 from playwright.sync_api import Page
 
 # Minimum hits found per photo (current state; raise when detection improves, never lower silently).
-EXPECTED_FOUND = {"Target Test 1.webp": 9, "Target Test 2.webp": 10, "Target Test 3.webp": 15}
+EXPECTED_FOUND = {"Target Test 1.webp": 10, "Target Test 2.webp": 10, "Target Test 3.webp": 15}
 
 
 @pytest.mark.parametrize("name", list(REAL_PHOTOS))
