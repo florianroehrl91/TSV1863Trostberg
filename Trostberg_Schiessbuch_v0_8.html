@@ -5,9 +5,33 @@
 <body class="teiler"><header><img id="logo" alt="Vereinslogo"><div><h1>Sportschützen Trostberg</h1><p>TSV 1863 Trostberg · Vereins-App</p></div></header>
 <main><section class="card" id="clubSchedule"><h2 id="scheduleTitle">Heute im Verein</h2><div id="periodButtons" aria-label="Zeitraum"><button data-period="day" aria-pressed="true">Heute</button> <button data-period="week" aria-pressed="false">Woche</button> <button data-period="month" aria-pressed="false">Monat</button></div><select id="clubPeriod" hidden><option value="day">Heute</option><option value="week">Woche</option><option value="month">Monat</option></select>
 <div id="clubList" aria-live="polite"></div><p id="clubStatus" class="muted"></p><button data-go="dates" id="allDates">Alle Termine ansehen</button>
-<a class="calendarLink" href="https://www.sportschuetzen-trostberg.eu/termine" target="_blank" rel="noopener">Live-Kalender öffnen</a> <a class="calendarLink" href="https://calendar.google.com/calendar/render?cid=sportschuetzenintrostberg%40gmail.com" target="_blank" rel="noopener">In Google Kalender öffnen</a></section><section id="homeActions" class="card"><h2>Gaumeisterschaften</h2><p>Musteranmeldung · Eine Disziplin auswählen und die Meldung ansehen.</p><button data-go="gau">Zur Musteranmeldung</button></section>
+<a class="calendarLink" href="https://www.sportschuetzen-trostberg.eu/termine" target="_blank" rel="noopener">Live-Kalender öffnen</a> <a class="calendarLink" href="https://calendar.google.com/calendar/render?cid=sportschuetzenintrostberg%40gmail.com" target="_blank" rel="noopener">In Google Kalender öffnen</a></section><section id="homeActions" class="card" hidden aria-labelledby="newsHeading">
+<h2 id="newsHeading">Aktuelles</h2>
+<div id="publishedNews"></div>
+</section>
 <section id="gauDemo" class="card"><h2>Gaumeisterschaften · Demo</h2><p>Meldeschluss (Beispiel): 10. Dezember 2026</p><label>Disziplin <select id="demoDisziplin"><option>Standardpistole</option><option>KK-Sportpistole</option></select></label><p><button id="demoNext">Meldung ansehen</button></p><p id="demoResult" aria-live="polite"></p><button data-go="home">Zurück zum Start</button></section>
-<section id="profileDemo" class="card"><h2>Mein Profil</h2><p>Beispielprofil · Alex Muster</p><p>Mitgliedsnummer 01234</p><h3>Benachrichtigungen</h3><p>Beispiel: Änderungen zu meinen Wettkampfterminen</p></section>
+<section id="profileDemo" class="card"><h2>Mein Profil</h2><p>Beispielprofil · Alex Muster</p><p>Mitgliedsnummer 01234</p><h3>Benachrichtigungen</h3><p>Beispiel: Änderungen zu meinen Wettkampfterminen</p>
+<details id="homeAdministration">
+<summary>Startseite verwalten</summary>
+<p class="muted">Entwürfe bleiben in diesem Browser. Die Veröffentlichung erfolgt über GitHub mit Schreibrechten. Beiträge sind öffentlich abrufbar.</p>
+<div id="newsDrafts"></div>
+<form id="announcementForm">
+<label for="newsTitle">Überschrift</label>
+<input id="newsTitle" maxlength="100" required>
+<label for="newsBody">Text</label>
+<textarea id="newsBody" rows="4" maxlength="1500" required></textarea>
+<label for="newsStart">Anzeigen ab (Ortszeit Trostberg)</label>
+<input id="newsStart" type="datetime-local" required>
+<label for="newsEnd">Anzeigen bis (Ortszeit Trostberg)</label>
+<input id="newsEnd" type="datetime-local" required>
+<button type="submit" id="newsSave">Entwurf hinzufügen</button>
+<button type="button" id="newsReset">Neuer Entwurf</button>
+</form>
+<p><button type="button" id="newsExport">Meldungsliste kopieren</button></p>
+<textarea id="newsPublishText" rows="6" readonly hidden aria-label="Meldungsliste für GitHub"></textarea>
+<p><a href="https://github.com/florianroehrl91/TSV1863Trostberg/edit/feat/adjustment/aktuelles.json" target="_blank" rel="noopener">Meldungsliste in GitHub öffnen</a></p>
+<p id="announcementStatus" class="muted" role="status"></p>
+</details></section>
 <script>
 (() => {
   const panel = document.querySelector('#clubSchedule');
@@ -48,7 +72,23 @@
     }
     if (!list.children.length && period.value === 'day') {
       const next = events.find(([day]) => day > first);
-      if (next) list.textContent = 'Heute keine Termine. Nächster Termin: ' + next[0].split('-').reverse().join('.') + ' · ' + [next[2],next[3]].filter(Boolean).join(' · ');
+      if (next) {
+        const empty = document.createElement('p');
+        empty.className = 'todayEmpty';
+        empty.textContent = 'Heute keine Termine.';
+        const upcoming = document.createElement('div');
+        upcoming.className = 'nextClubDate';
+        const title = document.createElement('h3');
+        title.textContent = 'Nächster Termin';
+        const date = document.createElement('p');
+        date.textContent = [
+          headings.format(new Date(next[0] + 'T12:00:00Z')),
+          next[2] ? next[2] + ' Uhr' : '',
+          next[3]
+        ].filter(Boolean).join(' · ');
+        upcoming.append(title, date);
+        list.append(empty, upcoming);
+      }
     }
     const available = first >= '2026-11-30' && last < '2027-03-01';
     panel.querySelector('#clubStatus').textContent = (list.textContent ? '' : available ? 'Keine Termine im gewählten Zeitraum. ' : 'Für diesen Zeitraum bitte den Live-Kalender öffnen. ') + 'Kalenderstand 04.12.2026';
@@ -65,13 +105,14 @@
 })();
 </script>
 <h2 id="measureTitle">Scheibenauswertung</h2><nav aria-label="Auswertungsart"><button id="tabTeiler" class="active">Teilermessung</button><button id="tabPhoto">Ringauswertung</button><button id="tabHistory">Schießbuch</button></nav>
-<div class="notice">Messwerte sind Schätzungen. Mitte, Maßstab und Treffer vor dem Speichern kontrollieren.</div>
 <section id="measure"><div class="card"><h2>1 · Foto aufnehmen oder laden</h2><div class="fields ring-only"><label>Auswertung<select id="profile"><option value="precision">2.53 · 9 mm · Präzision · 150 s</option><option value="duel">2.53 · 9 mm · Duell · 20 s</option><option value="teiler" selected hidden>.22 l.r. · Teilermessung · Scheibe Nr. 4</option></select></label><label>Geschossdurchmesser (mm)<input id="caliber" type="number" min="4" max="15" step="0.01" value="5.6"></label></div><p class="muted ring-only" id="profileHelp"></p><div class="row"><label class="upload">Foto auswählen<input id="file" type="file" accept="image/*"></label><label class="upload">Foto aufnehmen<input id="camera" type="file" accept="image/*" capture="environment"></label></div><p class="muted">Bilder bleiben auf deinem Gerät. „Foto aufnehmen“ öffnet auf unterstützten Handys die Kamera.</p></div>
 <div class="grid"><div class="card"><h2>2 · Scheibe prüfen</h2><div id="stage"><div id="empty">Foto laden. Scheibe und Treffer werden automatisch gesucht.</div><canvas id="canvas" class="hidden"></canvas></div><div class="row tools"><button id="auto" class="primary" disabled>Scheibe + Treffer automatisch erkennen</button></div><div class="row tools"><label>Zoom <input id="zoom" type="range" min="100" max="400" value="100" step="25" aria-label="Zoom um die Scheibenmitte"> <span id="zoomValue">100 %</span></label></div><details id="corrections"><summary>Messung korrigieren</summary><div class="row tools"><button id="fine" disabled>Fein einstellen · Lupe</button><button id="sample">.22-Beispiel laden</button></div><div id="finePanel" class="hidden"><p class="muted">Mit den Tasten verschieben. Die Lupe zeigt Mitte oder rechten Referenzrand, ohne dass dein Finger die Stelle verdeckt.</p><div class="row"><label>Lupenposition <select id="focus"><option value="center">Mitte</option><option value="edge">Rechter Außenrand</option></select></label><label>Schrittweite <select id="step"><option value="0.5">0,5 Pixel · fein</option><option value="2" selected>2 Pixel</option><option value="10">10 Pixel · grob</option></select></label></div><canvas id="loupe" width="320" height="180" aria-label="Vergrößerte Kalibrierungsansicht"></canvas><div class="row tools"><button data-nudge="left">Mitte ←</button><button data-nudge="right">Mitte →</button><button data-nudge="up">Mitte ↑</button><button data-nudge="down">Mitte ↓</button></div><div class="row tools"><button data-nudge="smaller">Kreis kleiner −</button><button data-nudge="larger">Kreis größer +</button><button id="fineDone">Einstellung übernehmen</button></div><p class="muted" id="fineInfo"></p></div><div class="row tools"><button data-mode="center" disabled>① Mitte setzen</button><button data-mode="edge" id="edge" disabled>② 7er-Außenrand</button><button id="detect" class="primary" disabled>③ Treffer erkennen</button></div><div class="row tools"><button data-mode="add" disabled>Treffer ergänzen</button><button data-mode="move" disabled>Treffer verschieben</button><button data-mode="remove" disabled>Treffer entfernen</button><button id="undo" disabled>Rückgängig</button></div><div class="row tools"><label><input type="checkbox" id="overlay" checked> Ringe einblenden</label><button id="clear" disabled>Alle Treffer löschen</button></div><p class="muted" id="calibrationHelp"></p></details><p id="status" role="status" aria-live="polite">Bereit für ein Foto.</p></div>
-<div><div class="card"><h2 id="resultHeading">3 · Bester Teiler</h2><div class="metric" id="total">—</div><p id="summary" class="muted">Noch keine bestätigten Messpunkte.</p><div id="stats" class="ring-only"><div><span class="muted">Treffer</span><strong id="count">0</strong></div><div><span class="muted">Durchschnitt</span><strong id="average">—</strong></div><div><span class="muted">Streukreis · Mitte/Mitte</span><strong id="spread">—</strong></div><div><span class="muted">Bester Teiler</span><strong id="best">—</strong></div></div><div id="distribution" class="ring-only" aria-label="Ringverteilung"></div><details id="hitList"><summary>Einzelne Treffer anzeigen</summary><div style="overflow:auto"><table><thead><tr><th>Nr.</th><th>Ringe ≈</th><th>Teiler ≈</th><th></th></tr></thead><tbody id="hits"></tbody></table></div></details><p class="muted ring-only">Ringwertung mit Geschossradius: Berührt der rechnerische Lochrand den höheren Ring, zählt dieser. Grenztreffer am Original prüfen. Die Nummern sind Markierungen, keine zeitliche Schussfolge.</p></div>
-<div class="card"><h2>4 · Ergebnis speichern</h2><label>Schütze<br><input id="name" maxlength="100" placeholder="Vor- und Nachname"></label><p class="ring-only"><label>Training / Notiz<br><input id="note" maxlength="250" placeholder="z. B. Training, Serie 1"></label></p><p><label><input type="checkbox" id="confirmed"> Scheibe, Mitte, Maßstab und alle Treffer geprüft</label></p><button id="save" class="primary" disabled>Ergebnis speichern</button><p id="saveMessage" role="status" class="muted"></p></div></div></div></section>
+<div><div class="card"><h2 id="resultHeading">3 · Bester Teiler</h2><div class="metric" id="total">—</div><p id="summary" class="muted">Noch keine bestätigten Messpunkte.</p><div class="notice">Messwerte sind Schätzungen. Mitte, Maßstab und Treffer vor dem Speichern kontrollieren.</div><div id="stats" class="ring-only"><div><span class="muted">Treffer</span><strong id="count">0</strong></div><div><span class="muted">Durchschnitt</span><strong id="average">—</strong></div><div><span class="muted">Streukreis · Mitte/Mitte</span><strong id="spread">—</strong></div><div><span class="muted">Bester Teiler</span><strong id="best">—</strong></div></div><div id="distribution" class="ring-only" aria-label="Ringverteilung"></div><details id="hitList"><summary>Einzelne Treffer anzeigen</summary><div style="overflow:auto"><table><thead><tr><th>Nr.</th><th>Ringe ≈</th><th>Teiler ≈</th><th></th></tr></thead><tbody id="hits"></tbody></table></div></details><p class="muted ring-only">Ringwertung mit Geschossradius: Berührt der rechnerische Lochrand den höheren Ring, zählt dieser. Grenztreffer am Original prüfen. Die Nummern sind Markierungen, keine zeitliche Schussfolge.</p></div>
+<div class="card"><h2>4 · Ergebnis speichern</h2><label>Schütze<br><input id="name" maxlength="100" placeholder="Vor- und Nachname"></label><p class="ring-only"><label>Training / Notiz<br><input id="note" maxlength="250" placeholder="z. B. Training, Serie 1"></label></p><p><label><input type="checkbox" id="confirmed"> Scheibe, Mitte, Maßstab und alle Treffer geprüft</label></p><button id="save" class="primary" disabled>Ergebnis speichern</button><p id="saveMessage" role="status" class="muted"></p></div></div></div>
+<footer>Scheibenmaße: <a class="link" href="https://dsb.de/fileadmin/dsb/sportordnung/83/" target="_blank" rel="noopener">DSB Nr. 4</a> / <a class="link" href="https://dsb.de/fileadmin/dsb/sportordnung/86/" target="_blank" rel="noopener">DSB Nr. 10</a> (online abrufbar, Stand 01.01.2027). Fotoimport und Kameraaufnahme, keine laufende Treffererkennung.</footer>
+</section>
 <section id="history" class="hidden"><div class="card"><h2>Schießbuch</h2><div class="row"><button id="export">Sicherung exportieren</button><label class="upload">Sicherung importieren<input id="restore" type="file" accept="application/json,.json"></label></div><p class="muted">Neue Einträge zuerst. Diese Version führt ein eigenes Schießbuch; Sicherungen der alten Teilermessung werden hier nicht importiert. Browserdaten regelmäßig sichern.</p><p id="historyStatus" role="status"></p><div id="entries"></div></div></section>
-<footer>Eigene Entwicklung · keine Verbindung zu Blackhole. Scheibenmaße: <a class="link" href="https://dsb.de/fileadmin/dsb/sportordnung/83/" target="_blank" rel="noopener">DSB Nr. 4</a> / <a class="link" href="https://dsb.de/fileadmin/dsb/sportordnung/86/" target="_blank" rel="noopener">DSB Nr. 10</a> (online abrufbar, Stand 01.01.2027). Fotoimport und Kameraaufnahme, keine laufende Treffererkennung.</footer></main>
+</main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),cv=$('canvas'),ctx=cv.getContext('2d');
@@ -251,7 +292,17 @@ $('sample').onclick=()=>{$('profile').value='teiler';$('caliber').value=5.6;prof
 #clubList li{border-bottom:1px solid #ffffff20;padding:8px 0}
 #clubStatus{font-size:.82rem;margin:14px 0}
 #homeActions{border-left:3px solid #68d6c5}
-#homeActions p{color:#b4c6d5}
+#homeActions p{color:#b4c6d5;white-space:pre-wrap;overflow-wrap:anywhere}
+#homeActions[hidden],#announcementRegistration[hidden],#invitationField[hidden]{display:none}
+#clubList .todayEmpty{margin:0 0 16px}
+#clubList .nextClubDate{border-top:1px solid #ffffff20;padding-top:12px}
+#clubList .nextClubDate h3,#clubList .nextClubDate p{margin:0}
+#clubList .nextClubDate h3{margin-bottom:4px}
+#homeAdministration{margin-top:20px}
+#announcementForm{display:grid;gap:8px;max-width:520px;margin-top:12px}
+#announcementForm button{justify-self:start}
+#invitationField label{display:block;margin-bottom:6px}
+#invitationText{width:100%;padding:10px;border:1px solid #315360;border-radius:8px;background:#122031;color:inherit;font:inherit;resize:vertical}
 .calendarLink{display:inline-block;margin:4px 14px 4px 0}
 body[data-view=home] :is(#periodButtons,.calendarLink),body:not([data-view=home]) #allDates,body:not([data-view=measure]) #measureTitle{display:none!important}
 #clubNav button{min-height:44px}
@@ -272,6 +323,149 @@ document.querySelectorAll('#clubNav button').forEach(b=>b.setAttribute('aria-cur
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
 id('demoNext').onclick=()=>id('demoResult').textContent='Beispielmeldung: Alex Muster · Nr. 01234 · '+id('demoDisziplin').value+'. Es wird keine E-Mail versendet.';
 id('demoDisziplin').onchange=()=>id('demoResult').textContent='';
+const newsSource = 'https://raw.githubusercontent.com/florianroehrl91/TSV1863Trostberg/feat/adjustment/aktuelles.json';
+const publicKey = 'trostberg.publishedNews.v1';
+const draftKey = 'trostberg.newsDrafts.v1';
+const dateMinute = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const fields = {title:'newsTitle', body:'newsBody', start:'newsStart', end:'newsEnd'};
+const form = id('announcementForm');
+const newsStatus = id('announcementStatus');
+let editing = null;
+
+function isNewsList(value) {
+  return Array.isArray(value) && value.length <= 100 && value.every(item =>
+    item && typeof item.title === 'string' && item.title.trim().length > 0 && item.title.length <= 100 &&
+    typeof item.body === 'string' && item.body.trim().length > 0 && item.body.length <= 1500 &&
+    typeof item.start === 'string' && dateMinute.test(item.start) &&
+    typeof item.end === 'string' && dateMinute.test(item.end) && item.start < item.end);
+}
+function storedList(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return isNewsList(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+let published = storedList(publicKey) ?? [];
+let drafts = storedList(draftKey);
+function localMinute(date) {
+  const values = Object.fromEntries(new Intl.DateTimeFormat('sv-SE', {
+    timeZone:'Europe/Berlin', year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+  }).formatToParts(date).map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
+}
+function newsCard(item) {
+  const article = document.createElement('article');
+  const title = document.createElement('h3');
+  const body = document.createElement('p');
+  title.textContent = item.title;
+  body.textContent = item.body;
+  body.style.whiteSpace = 'pre-wrap';
+  article.append(title, body);
+  return article;
+}
+function renderPublished() {
+  const now = localMinute(new Date());
+  const active = published.filter(item => item.start <= now && now < item.end)
+    .sort((a,b) => b.start.localeCompare(a.start));
+  id('publishedNews').replaceChildren(...active.map(newsCard));
+  id('homeActions').hidden = !active.length;
+}
+function resetEditor() {
+  editing = null;
+  form.reset();
+  id('newsEnd').setCustomValidity('');
+  id('newsSave').textContent = 'Entwurf hinzufügen';
+}
+function renderDrafts() {
+  const list = id('newsDrafts');
+  list.replaceChildren();
+  for (const [index, item] of (drafts ?? published).entries()) {
+    const card = newsCard(item);
+    const time = document.createElement('small');
+    time.textContent = item.start.replace('T',' · ') + ' bis ' + item.end.replace('T',' · ');
+    const edit = document.createElement('button');
+    edit.textContent = 'Bearbeiten';
+    edit.onclick = () => {
+      editing = index;
+      for (const [key, field] of Object.entries(fields)) id(field).value = item[key];
+      id('newsEnd').setCustomValidity('');
+      id('newsSave').textContent = 'Änderung übernehmen';
+      id('newsTitle').focus();
+    };
+    const remove = document.createElement('button');
+    remove.textContent = 'Aus Entwurf entfernen';
+    remove.onclick = () => saveDrafts((drafts ?? published).filter((_, i) => i !== index));
+    card.append(time, document.createElement('br'), edit, ' ', remove);
+    list.append(card);
+  }
+}
+function saveDrafts(list) {
+  drafts = list;
+  resetEditor();
+  id('newsPublishText').hidden = true;
+  renderDrafts();
+  try {
+    localStorage.setItem(draftKey, JSON.stringify(drafts));
+    newsStatus.textContent = 'Entwurf gespeichert. Für alle sichtbar erst nach der Veröffentlichung auf GitHub.';
+  } catch {
+    newsStatus.textContent = 'Entwurf für diese Sitzung übernommen.';
+  }
+}
+form.addEventListener('input', () => id('newsEnd').setCustomValidity(''));
+form.onsubmit = event => {
+  event.preventDefault();
+  const item = Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, id(field).value.trim()]));
+  if (item.start >= item.end) {
+    id('newsEnd').setCustomValidity('Das Ende muss nach dem Start liegen.');
+    id('newsEnd').reportValidity();
+    return;
+  }
+  const next = [...(drafts ?? published)];
+  if (editing === null) next.push(item);
+  else next[editing] = item;
+  if (!isNewsList(next)) {
+    newsStatus.textContent = 'Bitte Überschrift und Text eingeben. Maximal 100 Meldungen sind möglich.';
+    return;
+  }
+  saveDrafts(next);
+};
+id('newsReset').onclick = resetEditor;
+id('newsExport').onclick = async () => {
+  const output = id('newsPublishText');
+  output.value = JSON.stringify(drafts ?? published, null, 2);
+  output.hidden = false;
+  output.select();
+  try { await navigator.clipboard.writeText(output.value); } catch { output.focus(); output.select(); }
+  newsStatus.textContent = 'Den Inhalt in aktuelles.json auf GitHub einsetzen und speichern.';
+};
+async function refreshPublished() {
+  try {
+    const response = await fetch(newsSource, {cache:'no-store', signal:AbortSignal.timeout(8000)});
+    if (!response.ok) return;
+    const items = await response.json();
+    if (!isNewsList(items)) return;
+    published = items;
+    renderPublished();
+    if (drafts === null && editing === null) renderDrafts();
+    try { localStorage.setItem(publicKey, JSON.stringify(items)); } catch {}
+  } catch {
+    // When offline, keep the last successfully loaded list.
+  }
+}
+renderPublished();
+renderDrafts();
+refreshPublished();
+window.addEventListener('online', refreshPublished);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    renderPublished();
+    refreshPublished();
+  }
+});
+setInterval(renderPublished, 15000);
 show('home')})();
 </script>
 </body>
