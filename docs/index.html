@@ -9,6 +9,12 @@
 <h2 id="newsHeading">Aktuelles</h2>
 <div id="publishedNews"></div>
 </section>
+<section id="newsStartPreview" class="card" hidden aria-labelledby="newsPreviewHeading">
+<h2 id="newsPreviewHeading">Aktuelles · Entwurfsvorschau</h2>
+<p class="muted">Nur auf diesem Gerät sichtbar.</p>
+<div id="newsStartPreviewCards"></div>
+<button type="button" id="newsClosePreview">Vorschau ausblenden</button>
+</section>
 <section id="gauDemo" class="card"><h2>Gaumeisterschaften · Demo</h2><p>Meldeschluss (Beispiel): 10. Dezember 2026</p><label>Disziplin <select id="demoDisziplin"><option>Standardpistole</option><option>KK-Sportpistole</option></select></label><p><button id="demoNext">Meldung ansehen</button></p><p id="demoResult" aria-live="polite"></p><button data-go="home">Zurück zum Start</button></section>
 <section id="profileDemo" class="card"><h2>Mein Profil</h2><p>Beispielprofil · Alex Muster</p><p>Mitgliedsnummer 01234</p><h3>Benachrichtigungen</h3><p>Beispiel: Änderungen zu meinen Wettkampfterminen</p>
 <details id="homeAdministration">
@@ -27,6 +33,7 @@
 <button type="submit" id="newsSave">Entwurf hinzufügen</button>
 <button type="button" id="newsReset">Neuer Entwurf</button>
 </form>
+<p><button type="button" id="newsShowPreview">Entwürfe auf Start ansehen</button></p>
 <p><button type="button" id="newsExport">Meldungsliste kopieren</button></p>
 <textarea id="newsPublishText" rows="6" readonly hidden aria-label="Meldungsliste für GitHub"></textarea>
 <p><a href="https://github.com/florianroehrl91/TSV1863Trostberg/edit/feat/adjustment/aktuelles.json" target="_blank" rel="noopener">Meldungsliste in GitHub öffnen</a></p>
@@ -293,7 +300,7 @@ $('sample').onclick=()=>{$('profile').value='teiler';$('caliber').value=5.6;prof
 #clubStatus{font-size:.82rem;margin:14px 0}
 #homeActions{border-left:3px solid #68d6c5}
 #homeActions p{color:#b4c6d5;white-space:pre-wrap;overflow-wrap:anywhere}
-#homeActions[hidden],#announcementRegistration[hidden],#invitationField[hidden]{display:none}
+#newsStartPreview[hidden],body:not([data-view=home]) #newsStartPreview,#homeActions[hidden],#announcementRegistration[hidden],#invitationField[hidden]{display:none}
 #clubList .todayEmpty{margin:0 0 16px}
 #clubList .nextClubDate{border-top:1px solid #ffffff20;padding-top:12px}
 #clubList .nextClubDate h3,#clubList .nextClubDate p{margin:0}
@@ -331,6 +338,7 @@ const fields = {title:'newsTitle', body:'newsBody', start:'newsStart', end:'news
 const form = id('announcementForm');
 const newsStatus = id('announcementStatus');
 let editing = null;
+let previewEnabled = false;
 
 function isNewsList(value) {
   return Array.isArray(value) && value.length <= 100 && value.every(item =>
@@ -373,6 +381,36 @@ function renderPublished() {
   id('publishedNews').replaceChildren(...active.map(newsCard));
   id('homeActions').hidden = !active.length;
 }
+function renderStartPreview() {
+  const items = drafts ?? [];
+  const now = localMinute(new Date());
+  id('newsStartPreview').hidden = !previewEnabled || !items.length;
+  id('newsStartPreviewCards').replaceChildren(...items.map(item => {
+    const card = newsCard(item);
+    const details = document.createElement('small');
+    const status = now < item.start ? 'Geplant' : now >= item.end ? 'Abgelaufen' : 'Im Anzeigezeitraum';
+    const format = value => {
+      const [date, time] = value.split('T');
+      return date.split('-').reverse().join('.') + ', ' + time + ' Uhr';
+    };
+    details.textContent = status + ' · ' + format(item.start) + ' bis ' + format(item.end);
+    card.append(details);
+    return card;
+  }));
+}
+id('newsShowPreview').onclick = () => {
+  if (!drafts?.length) {
+    newsStatus.textContent = 'Noch keine Entwürfe vorhanden.';
+    return;
+  }
+  previewEnabled = true;
+  renderStartPreview();
+  show('home');
+};
+id('newsClosePreview').onclick = () => {
+  previewEnabled = false;
+  renderStartPreview();
+};
 function resetEditor() {
   editing = null;
   form.reset();
@@ -404,6 +442,8 @@ function renderDrafts() {
 }
 function saveDrafts(list) {
   drafts = list;
+  previewEnabled = list.length > 0;
+  renderStartPreview();
   resetEditor();
   id('newsPublishText').hidden = true;
   renderDrafts();
@@ -465,7 +505,10 @@ document.addEventListener('visibilitychange', () => {
     refreshPublished();
   }
 });
-setInterval(renderPublished, 15000);
+setInterval(() => {
+  renderPublished();
+  if (previewEnabled) renderStartPreview();
+}, 15000);
 show('home')})();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('Service Worker:',e)));if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 </script>
