@@ -13,7 +13,6 @@
 <h2 id="newsPreviewHeading">Aktuelles · Entwurfsvorschau</h2>
 <p class="muted">Nur auf diesem Gerät sichtbar.</p>
 <div id="newsStartPreviewCards"></div>
-<button type="button" id="newsClosePreview">Vorschau ausblenden</button>
 </section>
 <section id="gauDemo" class="card"><h2>Gaumeisterschaften · Demo</h2><p>Meldeschluss (Beispiel): 10. Dezember 2026</p><label>Disziplin <select id="demoDisziplin"><option>Standardpistole</option><option>KK-Sportpistole</option></select></label><p><button id="demoNext">Meldung ansehen</button></p><p id="demoResult" aria-live="polite"></p><button data-go="home">Zurück zum Start</button></section>
 <section id="profileDemo" class="card"><h2>Mein Profil</h2><p>Beispielprofil · Alex Muster</p><p>Mitgliedsnummer 01234</p><h3>Benachrichtigungen</h3><p>Beispiel: Änderungen zu meinen Wettkampfterminen</p>
@@ -300,7 +299,6 @@ $('sample').onclick=()=>{$('profile').value='teiler';$('caliber').value=5.6;prof
 #clubStatus{font-size:.82rem;margin:14px 0}
 #publishedNews,#newsStartPreviewCards{display:grid;gap:10px;margin-top:12px}
 #newsStartPreview>p{margin:0;color:#b4c6d5;font-size:.88rem}
-#newsClosePreview{margin-top:14px}
 :is(#publishedNews,#newsStartPreviewCards) article{
   min-width:0;padding:13px 15px;border:1px solid #2d4356;
   border-inline-start:3px solid #68d6c5;border-radius:10px;background:#0e1b29;
@@ -349,7 +347,6 @@ const fields = {title:'newsTitle', body:'newsBody', start:'newsStart', end:'news
 const form = id('announcementForm');
 const newsStatus = id('announcementStatus');
 let editing = null;
-let previewEnabled = false;
 
 function isNewsList(value) {
   return Array.isArray(value) && value.length <= 100 && value.every(item =>
@@ -394,7 +391,7 @@ function renderPublished() {
 }
 function renderStartPreview() {
   const items = drafts ?? [];
-  id('newsStartPreview').hidden = !previewEnabled || !items.length;
+  id('newsStartPreview').hidden = !items.length;
   id('newsStartPreviewCards').replaceChildren(...items.map(newsCard));
 }
 id('newsShowPreview').onclick = () => {
@@ -402,13 +399,7 @@ id('newsShowPreview').onclick = () => {
     newsStatus.textContent = 'Noch keine Entwürfe vorhanden.';
     return;
   }
-  previewEnabled = true;
-  renderStartPreview();
   show('home');
-};
-id('newsClosePreview').onclick = () => {
-  previewEnabled = false;
-  renderStartPreview();
 };
 function resetEditor() {
   editing = null;
@@ -441,7 +432,6 @@ function renderDrafts() {
 }
 function saveDrafts(list) {
   drafts = list;
-  previewEnabled = list.length > 0;
   renderStartPreview();
   resetEditor();
   id('newsPublishText').hidden = true;
@@ -496,6 +486,7 @@ async function refreshPublished() {
 }
 renderPublished();
 renderDrafts();
+renderStartPreview();
 refreshPublished();
 window.addEventListener('online', refreshPublished);
 document.addEventListener('visibilitychange', () => {
