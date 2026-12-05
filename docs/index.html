@@ -383,20 +383,8 @@ function renderPublished() {
 }
 function renderStartPreview() {
   const items = drafts ?? [];
-  const now = localMinute(new Date());
   id('newsStartPreview').hidden = !previewEnabled || !items.length;
-  id('newsStartPreviewCards').replaceChildren(...items.map(item => {
-    const card = newsCard(item);
-    const details = document.createElement('small');
-    const status = now < item.start ? 'Geplant' : now >= item.end ? 'Abgelaufen' : 'Im Anzeigezeitraum';
-    const format = value => {
-      const [date, time] = value.split('T');
-      return date.split('-').reverse().join('.') + ', ' + time + ' Uhr';
-    };
-    details.textContent = status + ' · ' + format(item.start) + ' bis ' + format(item.end);
-    card.append(details);
-    return card;
-  }));
+  id('newsStartPreviewCards').replaceChildren(...items.map(newsCard));
 }
 id('newsShowPreview').onclick = () => {
   if (!drafts?.length) {
@@ -505,10 +493,7 @@ document.addEventListener('visibilitychange', () => {
     refreshPublished();
   }
 });
-setInterval(() => {
-  renderPublished();
-  if (previewEnabled) renderStartPreview();
-}, 15000);
+setInterval(renderPublished, 15000);
 show('home')})();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('Service Worker:',e)));if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 </script>
