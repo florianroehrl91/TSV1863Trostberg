@@ -298,8 +298,19 @@ $('sample').onclick=()=>{$('profile').value='teiler';$('caliber').value=5.6;prof
 #clubList ul{overscroll-behavior:contain;margin:0;padding:0;list-style:none}
 #clubList li{border-bottom:1px solid #ffffff20;padding:8px 0}
 #clubStatus{font-size:.82rem;margin:14px 0}
-#homeActions{border-left:3px solid #68d6c5}
-#homeActions p{color:#b4c6d5;white-space:pre-wrap;overflow-wrap:anywhere}
+#publishedNews,#newsStartPreviewCards{display:grid;gap:10px;margin-top:12px}
+#newsStartPreview>p{margin:0;color:#b4c6d5;font-size:.88rem}
+#newsClosePreview{margin-top:14px}
+:is(#publishedNews,#newsStartPreviewCards) article{
+  min-width:0;padding:13px 15px;border:1px solid #2d4356;
+  border-inline-start:3px solid #68d6c5;border-radius:10px;background:#0e1b29;
+}
+:is(#publishedNews,#newsStartPreviewCards) h3{
+  margin:0;font-size:1.04rem;line-height:1.35;overflow-wrap:anywhere;
+}
+:is(#publishedNews,#newsStartPreviewCards) p{
+  margin:5px 0 0;color:#c5d3df;line-height:1.5;overflow-wrap:anywhere;
+}
 #newsStartPreview[hidden],body:not([data-view=home]) #newsStartPreview,#homeActions[hidden],#announcementRegistration[hidden],#invitationField[hidden]{display:none}
 #clubList .todayEmpty{margin:0 0 16px}
 #clubList .nextClubDate{border-top:1px solid #ffffff20;padding-top:12px}
