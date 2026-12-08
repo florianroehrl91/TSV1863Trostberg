@@ -84,7 +84,7 @@ async function refresh() {
         $('name').value = r.name;
         $('note').value = r.note;
         invalidate();
-        show(false);
+        document.querySelector('#clubNav [data-go=measure]').click();
         status('Gespeicherte Auswertung geöffnet. Erneutes Speichern erstellt einen neuen Eintrag.');
       } catch (e) {
         $('historyStatus').textContent = 'Öffnen fehlgeschlagen: ' + e.message;

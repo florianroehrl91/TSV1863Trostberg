@@ -66,6 +66,11 @@ def page(browser: Browser, app_url: str) -> Iterator[Page]:
     assert not errors, f"JavaScript errors: {errors}"
 
 
+def go(page: Page, view: str) -> None:
+    """Switch view via the bottom navigation (home, dates, measure, history, profile)."""
+    page.click(f"#clubNav [data-go={view}]")
+
+
 def type_text(page: Page, selector: str, text: str) -> None:
     """Enter text like the user; set directly because headless Chromium in WSL drops keyboard text input."""
     page.eval_on_selector(selector, "(e, t) => { e.focus(); e.value = t; e.dispatchEvent(new Event('input', {bubbles: true})); }", text)

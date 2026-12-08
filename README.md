@@ -1,8 +1,12 @@
-# Trostberg · Schießbuch
+# Sportschützen Trostberg · Vereins-App
 
-Offline web app for the shooting section of TSV 1863 Trostberg: photograph a paper target with a phone, let the
-app find the target and the hits, check and correct them, and keep the results in a personal *Schießbuch*
-(shooting log). Everything runs on the phone; photos and results never leave the device.
+Web app for the shooting section (Sportschützen) of TSV 1863 Trostberg:
+
+- **Club**: today's and upcoming club dates, club news, navigation for the club app.
+- **Target evaluation**: photograph a paper target with a phone, let the app find the target and the hits, check and
+  correct them, and keep the results in a personal *Schießbuch* (shooting log).
+
+The evaluation runs entirely on the phone; photos and results never leave the device.
 
 | | Link | Branch |
 |---|---|---|
@@ -31,6 +35,11 @@ app find the target and the hits, check and correct them, and keep the results i
 
 ## Features
 
+- **Club app** (bottom navigation: *Start · Termine · Auswertung · Schießbuch · Profil*)
+  - *Start*: today's club dates („Heute im Verein“) or the next date, current club news.
+  - *Termine*: club calendar by day, week or month; links to the live calendar on the club website and to Google Calendar.
+  - *Profil*: example profile and *Startseite verwalten* for club news (drafts, preview, publishing via GitHub).
+  - *Gaumeisterschaften* registration: demo only (no data is sent).
 - **Two evaluation modes**
   - *Teilermessung*: best Teiler (distance of the best hit from the centre, `mm × 100`).
   - *Ringauswertung*: rings per hit and total for 2.53 · 9 mm precision (150 s) and duel (20 s). The calibre
@@ -75,9 +84,24 @@ touch the real entries. To test with real data, export a backup in the live app 
 4. Check the blue circle, the ring overlay and every hit; correct under *Messung korrigieren*.
 5. Enter the shooter's name, tick *geprüft*, save.
 
+## Club dates and news
+
+- **Dates** are built into the app (works offline). The status line shows the date of the data („Kalenderstand“);
+  for later dates the app points to the live calendar. To update: replace the `events` list in `src/js/club.js`.
+- **News** come from [`aktuelles.json`](aktuelles.json) on the `main` branch. Each entry has `title`, `body`, `start`
+  and `end` (local time Trostberg, `YYYY-MM-DDTHH:MM`); the app shows entries whose time window includes now.
+  Publishing: *Profil → Startseite verwalten* → write drafts → *Meldungsliste kopieren* → paste into `aktuelles.json`
+  on GitHub (link in the app) and commit. Requires write access to the repository; news are public.
+- Drafts stay in the browser of the device until they are published.
+
 ## Data and privacy
 
 - Photos and results are stored **only in the browser of the device** (IndexedDB). Nothing is uploaded.
+- **Internet use**: on start and when coming back online the app loads `aktuelles.json` from
+  `raw.githubusercontent.com` (GitHub sees the IP address, as with any website). The last list is kept for offline use.
+  *Live-Kalender öffnen* and *In Google Kalender öffnen* are plain links; nothing from Google is loaded inside the app.
+- The built-in calendar contains the names of the range supervisors (*Aufsicht*) as published on the club website; the
+  app and its source code are public.
 - Browsers can delete website data (iPhone in particular if the app is not on the home screen):
   **export a backup regularly** (*Schießbuch → Sicherung exportieren*).
 - The app pages are public (GitHub Pages), the Schießbuch data is not.
@@ -164,12 +188,14 @@ src/
     zoom.js             zoom, magnifier, fine adjustment
     schiessbuch.js      saving, history, backup
     init.js             start-up
+    club.js             club app: dates, navigation between views, club news
   assets/               logo, .22 sample photo
 build_pwa.py            builds the standalone HTML and docs/ (--beta for the test version)
 docs/                   built PWA (index.html, manifest, service worker, icons)
 Trostberg_Schiessbuch_v0_8.html   built standalone file
+aktuelles.json          club news shown in the app (read from the main branch)
 ai/train.py             AI training and export
-tests/                  smoke tests (26): app flows, detection, camera, AI inference, build
+tests/                  smoke tests (30): app flows, club app, detection, camera, AI inference, build
 target/                 test photos used by the tests
 .github/workflows/pages.yml   deployment of main (/) and develop (/beta/)
 Taskfile.yml, pyproject.toml, uv.lock, .prettierrc.json
@@ -179,7 +205,8 @@ Taskfile.yml, pyproject.toml, uv.lock, .prettierrc.json
 
 `task test` serves `docs/` on localhost and drives a headless Chromium:
 
-- `test_app.py`: start page, tabs, built-in sample, save, Schießbuch, backup export/import, reopening a straightened result
+- `test_app.py`: start page, navigation and tabs, built-in sample, save, Schießbuch, backup export/import, reopening a straightened result
+- `test_club.py`: today's dates and next date, week and month view, published news incl. offline copy, news drafts and preview
 - `test_detection.py`: real test photos, angled versions, difficult light, phone photo with glare
 - `test_camera.py`: camera guide with Chromium's fake camera playing a target photo
 - `test_ai.py`: JS neural-network inference vs. NumPy reference
@@ -227,6 +254,7 @@ pursue offline AI. Development then continued in this repository (all on 2026-12
 | Difficult photos | edge-voting fallback for gradients, shadows, dark surroundings (19/28 → 28/28) | `6ba7ba8` |
 | Holes on digits | stroke-width based core detection (Test 1: 9/10 → 10/10) | `d23c574` |
 | Phone photo | real phone photo with glare and slight tilt failed („Nur Außenrand erkannt“, 1/9): ring-shift straightening, local black level, holes on cream and edge, calibre-independent sizes (5/9 with hand-made holes) | `c332167` |
+| Club app | by ZiererFlo (11 commits created with ChatGPT/Codex, applied from a patch on `feat/adjustment`): club dates, start page, navigation, club news with drafts; moved into `src/js/club.js`, news read from `main`, tests and privacy notes added | `821b6cc`…`dccabde`, merge |
 
 Decisions worth knowing:
 
@@ -251,5 +279,6 @@ Open items:
 - faster start (load the .22 sample only when needed), update notice and version number, smaller stored photos
 - camera hint: light paper behind the target
 - tests on pull requests in GitHub Actions, protecting `main`
+- club dates: load from the club calendar instead of the built-in list (currently until February 2027)
 - AI training once 30–50 corrected targets are saved
 - test photo with real bullet holes from the club

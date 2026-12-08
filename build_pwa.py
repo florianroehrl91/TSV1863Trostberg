@@ -40,6 +40,7 @@ JS_MODULES = (
     "zoom",
     "schiessbuch",
     "init",
+    "club",
 )
 ASSETS = {"logo": "logo.png", "sample22": "sample-22.png"}
 OUT = ROOT / "docs"
@@ -80,7 +81,7 @@ self.addEventListener('fetch',e=>{
 
 BETA_REPLACEMENTS = (
     ("<title>Trostberg · Schießbuch</title>", "<title>BETA · Trostberg · Schießbuch</title>"),
-    ("<h1>Trostberg · Schießbuch</h1>", '<h1>Trostberg · Schießbuch <span style="color:#f08c00">BETA</span></h1>'),
+    ("<h1>Sportschützen Trostberg</h1>", '<h1>Sportschützen Trostberg <span style="color:#f08c00">BETA</span></h1>'),
     ("indexedDB.open('trostberg-schiessbuch-v1'", "indexedDB.open('trostberg-schiessbuch-beta-v1'"),  # separate entries
 )
 
