@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from conftest import TARGETS
+from conftest import TARGETS, go
 from PIL import Image
 from playwright.sync_api import Playwright, expect
 
@@ -38,6 +38,7 @@ def test_live_camera(playwright: Playwright, app_url: str, tmp_path: Path, size:
     try:
         page = browser.new_page(viewport={"width": 420, "height": 860})
         page.goto(app_url)
+        go(page, "measure")
         page.click("#liveCamera")
         expect(page.locator("#liveView")).to_be_visible()
         expect(page.locator("#liveHint")).to_contain_text(hint, timeout=10000)
