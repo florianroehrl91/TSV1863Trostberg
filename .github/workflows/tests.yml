@@ -32,7 +32,7 @@ jobs:
       - name: Python dependencies
         run: uv sync
       - name: Headless browser
-        run: uv run playwright install --with-deps chromium-headless-shell
+        run: uv run playwright install chromium-headless-shell  # runner images already have the browser libraries
       - name: Task version
         run: task --version
       - name: Lint, build check and tests
