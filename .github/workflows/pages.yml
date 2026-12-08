@@ -1,0 +1,52 @@
+# Publishes the app to GitHub Pages:
+#   main    -> https://florianroehrl91.github.io/TSV1863Trostberg/       (live app)
+#   develop -> https://florianroehrl91.github.io/TSV1863Trostberg/beta/  (test version, separate data)
+# Requires Settings -> Pages -> Source: "GitHub Actions", and develop allowed in the github-pages environment.
+name: Deploy app (main + beta)
+
+on:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          path: develop
+      - uses: astral-sh/setup-uv@v6
+      - name: Build live app (main)
+        working-directory: main
+        run: uv run build_pwa.py --out "$GITHUB_WORKSPACE/site"
+      - name: Build beta (develop)
+        working-directory: develop
+        run: uv run build_pwa.py --beta --out "$GITHUB_WORKSPACE/site/beta"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
