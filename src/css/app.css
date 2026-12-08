@@ -363,3 +363,158 @@ body.teiler #corrections {
 #liveShoot {
   min-width: 160px;
 }
+
+/* Club app: calendar, news, navigation and views */
+#clubSchedule {
+  background: linear-gradient(145deg, #183743, #142334 66%);
+  border-color: #315360;
+}
+#clubSchedule h2,
+#homeActions h2 {
+  margin-bottom: 10px;
+}
+#clubList h3 {
+  margin: 18px 0 6px;
+  font-size: 1rem;
+}
+#clubList ul {
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#clubList li {
+  border-bottom: 1px solid #ffffff20;
+  padding: 8px 0;
+}
+#clubStatus {
+  font-size: 0.82rem;
+  margin: 14px 0;
+}
+#publishedNews,
+#newsStartPreviewCards {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+#newsStartPreview > p {
+  margin: 0;
+  color: #b4c6d5;
+  font-size: 0.88rem;
+}
+:is(#publishedNews, #newsStartPreviewCards) article {
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid #2d4356;
+  border-inline-start: 3px solid #68d6c5;
+  border-radius: 10px;
+  background: #0e1b29;
+}
+:is(#publishedNews, #newsStartPreviewCards) h3 {
+  margin: 0;
+  font-size: 1.04rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+:is(#publishedNews, #newsStartPreviewCards) p {
+  margin: 5px 0 0;
+  color: #c5d3df;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#newsStartPreview[hidden],
+body:not([data-view='home']) #newsStartPreview,
+#homeActions[hidden],
+#announcementRegistration[hidden],
+#invitationField[hidden] {
+  display: none;
+}
+#clubList .todayEmpty {
+  margin: 0 0 16px;
+}
+#clubList .nextClubDate {
+  border-top: 1px solid #ffffff20;
+  padding-top: 12px;
+}
+#clubList .nextClubDate h3,
+#clubList .nextClubDate p {
+  margin: 0;
+}
+#clubList .nextClubDate h3 {
+  margin-bottom: 4px;
+}
+#homeAdministration {
+  margin-top: 20px;
+}
+#announcementForm {
+  display: grid;
+  gap: 8px;
+  max-width: 520px;
+  margin-top: 12px;
+}
+#announcementForm button {
+  justify-self: start;
+}
+#invitationField label {
+  display: block;
+  margin-bottom: 6px;
+}
+#invitationText {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #315360;
+  border-radius: 8px;
+  background: #122031;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.calendarLink {
+  display: inline-block;
+  margin: 4px 14px 4px 0;
+}
+body[data-view='home'] :is(#periodButtons, .calendarLink),
+body:not([data-view='home']) #allDates,
+body:not([data-view='measure']) #measureTitle {
+  display: none !important;
+}
+#clubNav button {
+  min-height: 44px;
+}
+
+body {
+  padding-bottom: 85px;
+}
+#clubNav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 4px max(8px, env(safe-area-inset-bottom));
+  background: #122031;
+  z-index: 20;
+}
+#clubNav button {
+  flex: 1;
+  min-width: 0;
+  max-width: 145px;
+  padding: 10px 1px;
+  font-size: clamp(11px, 3vw, 16px);
+}
+#clubNav [aria-current='page'],
+#periodButtons [aria-pressed='true'] {
+  background: #68d6c5;
+  color: #09241e;
+}
+body:not([data-view='home']):not([data-view='dates']) #clubSchedule,
+body:not([data-view='home']) #homeActions,
+body:not([data-view='gau']) #gauDemo,
+body:not([data-view='profile']) #profileDemo,
+body:not([data-view='measure']) :is(main > nav, #measure),
+body:not([data-view='history']) #history,
+#tabHistory {
+  display: none !important;
+}
