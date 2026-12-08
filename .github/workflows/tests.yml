@@ -32,7 +32,11 @@ jobs:
       - name: Python dependencies
         run: uv sync
       - name: Headless browser
-        run: uv run playwright install chromium-headless-shell  # runner images already have the browser libraries
+        run: |
+          uv run playwright install --with-deps chromium-headless-shell > pw.log 2>&1 || {
+            echo "::error title=playwright install::$(tail -c 1500 pw.log | tr '\n' ' ')"
+            exit 1
+          }
       - name: Task version
         run: task --version
       - name: Lint, build check and tests
