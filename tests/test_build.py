@@ -6,10 +6,20 @@ import build_pwa
 
 
 def test_outputs_are_built_from_current_src() -> None:
-    source = build_pwa.assemble()
-    assert build_pwa.SOURCE.read_text(encoding="utf-8") == source, "standalone HTML outdated - run: uv run build_pwa.py"
+    assert build_pwa.SOURCE.read_text(encoding="utf-8") == build_pwa.assemble(), "standalone HTML outdated - run: uv run build_pwa.py"
     built = (build_pwa.OUT / "index.html").read_text(encoding="utf-8")
-    assert built == build_pwa.build_html(source), "docs/ is outdated - run: uv run build_pwa.py"
+    assert built == build_pwa.build_html(build_pwa.assemble(pwa=True)), "docs/ is outdated - run: uv run build_pwa.py"
+
+
+def test_version_and_fast_start() -> None:
+    page = (build_pwa.OUT / "index.html").read_text(encoding="utf-8")
+    online = json.loads((build_pwa.OUT / "version.json").read_text(encoding="utf-8"))
+    assert online["version"] == build_pwa.VERSION["version"]
+    assert online["build"] == build_pwa.build_id(page), "version.json must name the build of docs/index.html"
+    # The installed app loads the .22 sample only on demand; the standalone file keeps everything embedded.
+    assert "sample22:'assets/sample-22.png'" in page and (build_pwa.OUT / "assets" / "sample-22.png").is_file()
+    assert len(page) < 400_000
+    assert "sample22:'data:image/png;base64," in build_pwa.SOURCE.read_text(encoding="utf-8")
 
 
 def test_all_js_modules_are_built() -> None:

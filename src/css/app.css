@@ -518,3 +518,24 @@ body:not([data-view='history']) #history,
 #tabHistory {
   display: none !important;
 }
+
+/* Update notice */
+#updateBanner {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+  background: #eec36a;
+  color: #2a1d00;
+  font-weight: 600;
+}
+#updateBanner button {
+  background: #2a1d00;
+  border-color: #2a1d00;
+  color: #fff3d6;
+  padding: 8px 14px;
+}

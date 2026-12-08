@@ -1,8 +1,8 @@
 'use strict';
 // One cache per app location: the main app and the beta share the github.io origin.
-const SCOPE=new URL('./',self.location).pathname,PREFIX='schiessbuch:'+SCOPE+':',CACHE=PREFIX+'3ffb7711ee5a';
+const SCOPE=new URL('./',self.location).pathname,PREFIX='schiessbuch:'+SCOPE+':',CACHE=PREFIX+'f2b788140f01';
 const SUBAPPS=['beta/']; // apps below this one (beta/) handle their own requests
-const FILES=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png','./icons/apple-touch-icon.png'];
+const FILES=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png','./icons/apple-touch-icon.png','./assets/sample-22.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE&&(k.startsWith(PREFIX)||(SUBAPPS.length&&k.startsWith('schiessbuch-')))).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
