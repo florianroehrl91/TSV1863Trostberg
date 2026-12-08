@@ -29,10 +29,21 @@ jobs:
         with:
           version: 3.x
           repo-token: ${{ secrets.GITHUB_TOKEN }}
+      # On failure the last output lines are also written as an annotation (visible without opening the log).
       - name: Install dependencies and browser
-        run: task setup-ci
+        run: |
+          set -o pipefail
+          task setup-ci 2>&1 | tee setup.log || {
+            echo "::error title=task setup-ci failed::$(tail -n 30 setup.log | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          }
       - name: Lint, build check and tests
-        run: task ci
+        run: |
+          set -o pipefail
+          task ci 2>&1 | tee ci.log || {
+            echo "::error title=task ci failed::$(grep -E '^(FAILED|ERROR|E  )|error|Error' ci.log | tail -n 30 | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          }
       - name: Upload failure screenshots and logs
         if: failure()
         uses: actions/upload-artifact@v4
