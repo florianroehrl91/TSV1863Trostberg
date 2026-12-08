@@ -29,14 +29,12 @@ jobs:
         with:
           version: 3.x
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-      # On failure the last output lines are also written as an annotation (visible without opening the log).
-      - name: Install dependencies and browser
-        run: |
-          set -o pipefail
-          task setup-ci 2>&1 | tee setup.log || {
-            echo "::error title=task setup-ci failed::$(tail -n 30 setup.log | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')"
-            exit 1
-          }
+      - name: Python dependencies
+        run: uv sync
+      - name: Headless browser
+        run: uv run playwright install --with-deps chromium-headless-shell
+      - name: Task version
+        run: task --version
       - name: Lint, build check and tests
         run: |
           set -o pipefail
