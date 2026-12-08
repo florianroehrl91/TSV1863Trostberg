@@ -81,3 +81,9 @@ def test_reopen_saved_result_keeps_marks(page: Page) -> None:
     assert reopened["n"] == len(evaluation.hits)
     expect(page.locator("#measure")).to_be_visible()
     assert abs(reopened["c"][0] - evaluation.center[0]) < 0.01 and abs(reopened["c"][1] - evaluation.center[1]) < 0.01
+
+
+def test_version_shown(page: Page) -> None:
+    go(page, "profile")
+    expect(page.locator("#appVersion")).to_contain_text("Version 0.9")
+    expect(page.locator("#appVersion")).to_contain_text("Build ")

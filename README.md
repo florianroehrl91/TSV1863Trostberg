@@ -66,7 +66,9 @@ The evaluation runs entirely on the phone; photos and results never leave the de
 3. If the icon is not on the home screen: Android → app drawer; iPhone → last home-screen page or App Library.
 
 **Updates** arrive automatically: when the app starts with internet it loads the newest version
-(GitHub Pages may cache for up to ~10 minutes). If an open app does not update, close it completely and reopen it.
+(GitHub Pages may cache for up to ~10 minutes). While the app is open it checks every 30 minutes and whenever it comes
+back to the foreground; if a newer version is online it shows *„Neue Version verfügbar – Neu laden“*.
+The current version is shown under *Profil* and in the footer of *Auswertung* (e.g. *Version 0.9.0 · 08.12.2026 · Build 873cfb64*).
 
 The beta is a separate app (orange *BETA* band on the icon) with **its own, separate Schießbuch** – testing can never
 touch the real entries. To test with real data, export a backup in the live app and import it into the beta.
@@ -163,10 +165,13 @@ task build          # build the standalone HTML and the PWA in docs/ from src/
 task test           # build, then run all smoke tests (pytest + Playwright)
 task lint           # ruff check + format check
 task format         # Prettier for src/js, src/css, src/index.html
-task ci             # lint + test
+task lint-js        # Prettier check of src/ (Node.js)
+task check-built    # committed standalone HTML and docs/ match src/
+task ci             # everything CI runs: lint, lint-js, check-built, tests
 ```
 
-Edit only files in `src/`, then `task build`. `Trostberg_Schiessbuch_v0_8.html` (standalone single file that can be opened
+Edit only files in `src/`, then `task build`. The app version is set in `src/version.json` (`version`, `date`); the
+build adds a build id (content hash) and writes `docs/version.json`, which the update notice compares against. `Trostberg_Schiessbuch_v0_8.html` (standalone single file that can be opened
 directly in a browser) and `docs/` are generated. `tests/test_build.py` fails if they are out of date.
 
 ### Repository layout
@@ -189,15 +194,17 @@ src/
     schiessbuch.js      saving, history, backup
     init.js             start-up
     club.js             club app: dates, navigation between views, club news
-  assets/               logo, .22 sample photo
+  assets/               logo, .22 sample photo (separate file in the installed app, embedded in the standalone file)
+  version.json          app version and release date
 build_pwa.py            builds the standalone HTML and docs/ (--beta for the test version)
 docs/                   built PWA (index.html, manifest, service worker, icons)
 Trostberg_Schiessbuch_v0_8.html   built standalone file
 aktuelles.json          club news shown in the app (read from the main branch)
 ai/train.py             AI training and export
-tests/                  smoke tests (30): app flows, club app, detection, camera, AI inference, build
+tests/                  smoke tests (35): app flows, club app, detection, camera, AI inference, update, build
 target/                 test photos used by the tests
 .github/workflows/pages.yml   deployment of main (/) and develop (/beta/)
+.github/workflows/tests.yml   task ci on every pull request and push to develop / feat/**
 Taskfile.yml, pyproject.toml, uv.lock, .prettierrc.json
 ```
 
@@ -210,7 +217,8 @@ Taskfile.yml, pyproject.toml, uv.lock, .prettierrc.json
 - `test_detection.py`: real test photos, angled versions, difficult light, phone photo with glare
 - `test_camera.py`: camera guide with Chromium's fake camera playing a target photo
 - `test_ai.py`: JS neural-network inference vs. NumPy reference
-- `test_build.py`: `docs/` and the standalone HTML match `src/`, manifest and offline files, separate beta build
+- `test_build.py`: `docs/` and the standalone HTML match `src/`, version file, small start page, manifest and offline files, separate beta build
+- `test_update.py`: update notice for a newer build, no notice for the current one, .22 sample offline from the cache
 
 New test photos: put them into `target/`, add the hand-marked hole positions and the expected minimum to
 `tests/test_detection.py` (raise expectations when detection improves, never lower them silently).
@@ -229,6 +237,10 @@ Flow: work on a feature branch → merge into `develop` → test the beta on the
 Deployment (`.github/workflows/pages.yml`) runs on every push to `main` or `develop` and builds both into one Pages
 site. Requirements in the GitHub settings: *Pages → Source: GitHub Actions*; *Environments → github-pages →
 deployment branches*: `main` and `develop`.
+
+**Tests on GitHub** (`.github/workflows/tests.yml`) run `task ci` on every pull request and on pushes to `develop` and
+`feat/**`. A pull request to `main` should only be merged when the *Tests* check is green; optionally make it required
+(*Settings → Rules → Rulesets*: require a pull request and the status check *test*).
 
 Commits use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `test:`, `refactor:`, `ci:`, `docs:`).
 
@@ -254,6 +266,7 @@ pursue offline AI. Development then continued in this repository (all on 2026-12
 | Difficult photos | edge-voting fallback for gradients, shadows, dark surroundings (19/28 → 28/28) | `6ba7ba8` |
 | Holes on digits | stroke-width based core detection (Test 1: 9/10 → 10/10) | `d23c574` |
 | Phone photo | real phone photo with glare and slight tilt failed („Nur Außenrand erkannt“, 1/9): ring-shift straightening, local black level, holes on cream and edge, calibre-independent sizes (5/9 with hand-made holes) | `c332167` |
+| Release prep | version 0.9.0 with build id and update notice; installed app starts with a 257 KB page instead of 1.6 MB (.22 sample loaded on demand, cached for offline); tests on every pull request | this branch |
 | Club app | by ZiererFlo (11 commits created with ChatGPT/Codex, applied from a patch on `feat/adjustment`): club dates, start page, navigation, club news with drafts; moved into `src/js/club.js`, news read from `main`, tests and privacy notes added | `821b6cc`…`dccabde`, merge |
 
 Decisions worth knowing:
@@ -276,9 +289,9 @@ Open items:
 
 - 10 m air rifle and air pistol targets; checks for the duel target
 - Schießbuch: progress chart per shooter, filter and CSV export, share a result as an image
-- faster start (load the .22 sample only when needed), update notice and version number, smaller stored photos
+- smaller stored photos
 - camera hint: light paper behind the target
-- tests on pull requests in GitHub Actions, protecting `main`
+- protecting `main` (require pull request and the *Tests* check)
 - club dates: load from the club calendar instead of the built-in list (currently until February 2027)
 - AI training once 30–50 corrected targets are saved
 - test photo with real bullet holes from the club

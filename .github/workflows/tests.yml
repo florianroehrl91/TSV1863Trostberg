@@ -1,0 +1,49 @@
+# Runs lint, formatting checks, the build check and all smoke tests (task ci) on every pull request
+# and on pushes to develop and feature branches. The steps themselves live in Taskfile.yml.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [develop, "feat/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Pinned: ubuntu-latest is Ubuntu 26.04, which Playwright 1.55 does not support yet.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: arduino/setup-task@v2
+        with:
+          version: 3.x
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      # Failing commands report their last output as an annotation (readable without opening the log).
+      - name: Install dependencies and browser
+        run: |
+          task setup-ci > setup.log 2>&1 || { echo "::error title=task setup-ci::$(tail -c 1500 setup.log | tr '\n' ' ')"; exit 1; }
+      - name: Lint, build check and tests
+        run: |
+          set -o pipefail
+          task ci 2>&1 | tee ci.log || { echo "::error title=task ci::$(grep -E '^(FAILED|ERROR)|Error|error' ci.log | tail -n 20 | tr '\n' ' ' | tail -c 1500)"; exit 1; }
+      - name: Upload failure screenshots and logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: |
+            test-results/
+            .pytest_cache/
+          if-no-files-found: ignore

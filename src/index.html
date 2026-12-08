@@ -18,6 +18,9 @@
         <p>TSV 1863 Trostberg · Vereins-App</p>
       </div>
     </header>
+    <div id="updateBanner" class="hidden" role="status">
+      Neue Version verfügbar <button id="updateReload" type="button">Neu laden</button>
+    </div>
     <main>
       <section class="card" id="clubSchedule">
         <h2 id="scheduleTitle">Heute im Verein</h2>
@@ -106,6 +109,7 @@
           </p>
           <p id="announcementStatus" class="muted" role="status"></p>
         </details>
+        <p class="muted" id="appVersion"></p>
       </section>
       <h2 id="measureTitle">Scheibenauswertung</h2>
       <nav aria-label="Auswertungsart">
@@ -293,6 +297,7 @@
             >DSB Nr. 10</a
           >
           (online abrufbar, Stand 01.01.2027). Fotoimport und Kameraaufnahme, keine laufende Treffererkennung.
+          <span id="footerVersion"></span>
         </footer>
       </section>
       <section id="history" class="hidden">

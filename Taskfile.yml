@@ -7,6 +7,12 @@ tasks:
       - uv sync
       - uv run playwright install chromium-headless-shell
 
+  setup-ci:
+    desc: Like setup, plus the system libraries the browser needs (GitHub Actions, uses sudo)
+    cmds:
+      - uv sync
+      - uv run playwright install --with-deps chromium-headless-shell
+
   build:
     desc: Build the standalone HTML and the installable PWA in docs/ from src/
     cmds:
@@ -17,6 +23,18 @@ tasks:
     cmds:
       - uvx ruff check .
       - uvx ruff format --check .
+
+  lint-js:
+    desc: Check the formatting of the app sources in src/ (needs Node.js)
+    cmds:
+      - npx --yes prettier@3.6.2 --check "src/js/*.js" "src/css/*.css"
+      - npx --yes prettier@3.6.2 --check --parser html --html-whitespace-sensitivity css src/index.html
+
+  check-built:
+    desc: Fail if the committed standalone HTML or docs/ do not match src/ (run uv run build_pwa.py and commit)
+    cmds:
+      - uv run build_pwa.py
+      - git diff --exit-code --stat -- docs Trostberg_Schiessbuch_v0_8.html
 
   format:
     desc: Format the app sources in src/ (needs Node.js)
@@ -31,10 +49,12 @@ tasks:
       - uv run pytest {{.CLI_ARGS}}
 
   ci:
-    desc: Everything CI should run
+    desc: Everything CI runs (lint, formatting, committed build up to date, all tests)
     cmds:
       - task: lint
-      - task: test
+      - task: lint-js
+      - task: check-built
+      - uv run pytest {{.CLI_ARGS}}
 
   train:
     desc: "Train the offline AI from app backups, e.g. task train -- --data Sicherung.json"
